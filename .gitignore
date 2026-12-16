@@ -6,3 +6,4 @@ playwright-report/
 test-results/
 .previous-*
 .baseline.tmp
+.npm/
