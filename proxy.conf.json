@@ -1,0 +1,4 @@
+{
+  "/graphql": {"target": "http://localhost:7000", "changeOrigin": false},
+  "/api/v1": {"target": "http://localhost:7000", "changeOrigin": false}
+}

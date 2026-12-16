@@ -1,0 +1,80 @@
+.saved-contacts {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-muted);
+}
+.contacts-heading, .recipient-details-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.contacts-heading h3, .recipient-details-heading h3 {
+  margin: 0;
+  font-size: .94rem;
+  letter-spacing: -.02em;
+}
+.contacts-icon, .contact-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  flex: none;
+  color: var(--primary);
+  background: var(--accent);
+}
+.contact-search { margin-top: 10px; }
+.contact-search input, .recipient-fields input, .recipient-fields select {
+  min-height: 44px;
+  border-radius: 12px;
+}
+.recipient-fields select { width: 100%; padding-inline-start: 38px; }
+.field-with-icon zep-icon { pointer-events: none; }
+.contact-results {
+  list-style: none;
+  padding: 2px;
+  margin: 8px 0 0;
+  max-height: 142px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.contact-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+}
+.contact-option:hover, .contact-option:focus-visible { background: var(--surface); border-color: var(--line); }
+.contact-option:focus-visible { outline-offset: -2px; }
+.contact-option[aria-pressed="true"] { border-color: var(--primary); background: var(--surface); }
+.contact-option > zep-icon { color: var(--primary); }
+.contact-avatar { border-radius: 50%; font-size: .71rem; font-weight: 600; }
+.contact-copy { min-width: 0; display: grid; line-height: 1.4; }
+.contact-copy strong, .contact-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-copy strong { font-size: .82rem; font-weight: 600; }
+.contact-status, .contact-copy small, .role-help { color: var(--muted); font-size: .76rem; }
+.contact-status { margin: 8px 2px 0; }
+.contact-error, .recipient-details-heading { justify-content: space-between; }
+.contact-error { display: flex; align-items: center; }
+.contact-error p, .field-error { margin: 0; color: var(--danger); font-size: .78rem; }
+.recipient-details-heading { margin: 12px 0 8px; min-height: 38px; }
+.recipient-fields { row-gap: 12px; }
+.recipient-fields .field { margin-bottom: 0; }
+.recipient-fields .required-mark { display: inline; }
+.role-help { margin: -6px 0 0; }
+
+@media (max-width: 600px) {
+  .contact-results { max-height: 102px; }
+}
+
+.contact-option:disabled { color: var(--muted); opacity: .75; }
+.contact-unavailable { margin: 0; font-size: .68rem; }

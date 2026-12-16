@@ -1,0 +1,174 @@
+<div class="wizard-shell">
+  <header class="wizard-top">
+    <span class="wizard-mark"><zep-icon name="document"/></span>
+    <div class="wizard-title">
+      <h1 id="new-document-title">New document</h1>
+      <p>Set up a document for signing.</p>
+    </div>
+    <button type="button" mat-icon-button aria-label="Close new document" [disabled]="action.busy()" (click)="close()">
+      <zep-icon name="close"/>
+    </button>
+  </header>
+
+  <zep-wizard-stepper class="wizard-progress" [steps]="steps" [step]="step()" label="Document setup steps"/>
+
+  <div #body class="wizard-body" tabindex="-1">
+    @switch (step()) {
+      @case (0) {
+        <h2>Choose a starting point</h2>
+        <div class="wizard-source-grid">
+          <button type="button" class="source-card" (click)="selectSource('UPLOAD'); body.focus()">
+            <span class="source-icon"><zep-icon name="document"/></span>
+            <strong>Upload a PDF</strong><small>Start with a file from your device.</small><zep-icon class="source-arrow" name="arrow"/>
+          </button>
+          <button type="button" class="source-card" (click)="selectSource('TEMPLATE'); body.focus()">
+            <span class="source-icon template-icon"><zep-icon name="template"/></span>
+            <strong>Use a saved template</strong><small>Reuse an existing PDF and its fields.</small><zep-icon class="source-arrow" name="arrow"/>
+          </button>
+        </div>
+      }
+      @case (1) {
+        @if (source() === 'UPLOAD') {
+          <h2>Upload your document</h2>
+          <input #pdfInput type="file" accept=".pdf,application/pdf" aria-label="PDF file" hidden (change)="selectFile($event)">
+          @if (file()) {
+            <div class="file-summary"><span class="source-icon"><zep-icon name="document"/></span>
+              <div><strong>{{ fileName() }}</strong><small>Verified PDF &middot; {{ file()?.pageCount }} pages</small></div>
+              <button type="button" mat-button (click)="pdfInput.value = ''; pdfInput.click()">Change file</button>
+            </div>
+          } @else if (uploading()) {
+            <div class="file-summary" role="status"><span class="source-icon"><zep-icon name="document"/></span>
+              <div><strong>{{ fileName() }}</strong><small>Uploading {{ uploadProgress() }}%</small><progress [value]="uploadProgress()" max="100" aria-label="PDF upload progress"></progress></div>
+              <button type="button" mat-button (click)="cancelUpload()">Cancel upload</button>
+            </div>
+          } @else {
+            <button type="button" class="upload-drop" (drop)="drop($event)" (dragover)="$event.preventDefault()" (click)="pdfInput.value = ''; pdfInput.click()">
+              <span class="source-icon"><zep-icon name="document"/></span>
+              <strong>Browse or drop a PDF here</strong><small>One PDF up to 50 MiB</small>
+            </button>
+          }
+        } @else {
+          <h2>Use a saved template</h2>
+          <label class="field wizard-template">Template <select [value]="selectedTemplate()?.id || ''" (change)="chooseTemplateId($event)">
+            <option value="" disabled>Select a template</option>
+            @for (template of templates(); track template.id) { <option [value]="template.id">{{ template.name }}</option> }
+          </select></label>
+          @if (loadingTemplates()) { <zep-skeleton layout="list" label="Loading templates" [rows]="2"/> }
+          @else if (!templates().length && !action.error()) { <p class="wizard-copy">No active templates to show.</p> }
+        }
+        @if (source() === 'UPLOAD' || selectedTemplate()) {
+          <div class="wizard-fields" [formGroup]="details">
+            <label class="field"><span>Document title <span class="required-mark" aria-hidden="true">*</span></span>
+              <span class="field-with-icon"><zep-icon name="document"/><input formControlName="title" maxlength="255" placeholder="Service agreement" required></span>
+            </label>
+            <label class="field"><span>Email subject <span class="required-mark" aria-hidden="true">*</span></span>
+              <span class="field-with-icon"><zep-icon name="envelope"/><input formControlName="subject" maxlength="255" placeholder="Please review and sign" required></span>
+            </label>
+          </div>
+        }
+      }
+      @case (2) {
+        <h2>Recipients</h2>
+        <p class="wizard-copy">Choose who will receive this document.</p>
+        @if (source() === 'UPLOAD') {
+          <div class="recipient-options">
+            <button type="button" mat-stroked-button (click)="openRecipient()"><zep-icon name="plus"/> Add recipient</button>
+            <label>Signing order <select [formControl]="signingMode"><option value="SEQUENTIAL">Sequential</option><option value="PARALLEL">Parallel</option></select></label>
+          </div>
+          @if (recipients().length > 1) {
+            <p class="wizard-copy order-help">
+              @if (signingMode.value === 'PARALLEL') {
+                Recipients can sign in any order. Drag or use the arrows to arrange the list.
+              } @else {
+                Drag or use the arrows to set the order for signers and approvers.
+              }
+            </p>
+          }
+          <div class="sr-only" role="status">{{ orderAnnouncement() }}</div>
+          <ul class="recipient-list" aria-label="Recipients" cdkDropList cdkDropListLockAxis="y"
+            [cdkDropListData]="recipients()" (cdkDropListDropped)="moveRecipient($event.previousIndex, $event.currentIndex)">
+            @for (recipient of recipients(); track recipient.id) {
+              <li class="recipient-row" cdkDrag [cdkDragDisabled]="recipients().length < 2">
+                <span cdkDragHandle class="recipient-grip" aria-hidden="true"><zep-icon name="grip"/></span>
+                <span class="recipient-avatar" aria-hidden="true">{{ recipient.name.charAt(0).toUpperCase() }}</span>
+                <div class="recipient-person"><strong>{{ recipient.name }}</strong><small>{{ recipient.email }} &middot; {{ roleLabel(recipient.role) }}</small></div>
+                <div class="recipient-row-actions">
+                  <button type="button" mat-icon-button (click)="moveRecipient($index, $index - 1)" [disabled]="$first" [attr.aria-label]="'Move ' + recipient.name + ' up'">
+                    <zep-icon name="arrow-up"/>
+                  </button>
+                  <button type="button" mat-icon-button (click)="moveRecipient($index, $index + 1)" [disabled]="$last" [attr.aria-label]="'Move ' + recipient.name + ' down'">
+                    <zep-icon name="arrow-down"/>
+                  </button>
+                  <zep-row-actions [menu]="recipientActions" [record]="recipient.name"/>
+                  <mat-menu #recipientActions="matMenu">
+                    <button type="button" mat-menu-item (click)="openRecipient($index)">Edit recipient</button>
+                    <button type="button" mat-menu-item (click)="removeRecipient($index)">Remove recipient</button>
+                  </mat-menu>
+                </div>
+              </li>
+            } @empty { <li class="recipient-empty">No recipients yet.</li> }
+          </ul>
+        } @else {
+          <div class="template-assignments">
+            @for (recipient of templateRecipients(); track recipient.id) {
+              @let selection = templateAssignments()[recipient.id];
+              <section class="template-assignment" [attr.aria-label]="recipient.roleName">
+                <span class="wizard-mark"><zep-icon name="people"/></span>
+                <div>
+                  <h3>{{ recipient.roleName }}</h3>
+                  <p>{{ roleLabel(recipient.role) }}@if (recipient.role === 'CC') { &middot; Optional }</p>
+                  @if (selection?.name || selection?.email) {
+                    <strong>{{ selection.name }}</strong><small>{{ selection.email }}</small>
+                    @if (duplicateAssignments().has(normalizedEmail(selection.email))) {
+                      <small class="assignment-error">Choose a different email for this placeholder.</small>
+                    }
+                  } @else { <small>No recipient selected</small> }
+                </div>
+                <div class="template-assignment-actions">
+                  <button type="button" mat-stroked-button (click)="assignPlaceholder(recipient)" [attr.aria-label]="(selection?.email ? 'Change contact for ' : 'Select contact for ') + recipient.roleName">
+                    {{ selection?.email ? 'Change contact' : 'Select contact' }}
+                  </button>
+                  @if (selection?.name || selection?.email) {
+                    <button type="button" mat-icon-button (click)="clearAssignment(recipient.id)" [attr.aria-label]="'Clear contact for ' + recipient.roleName"><zep-icon name="close"/></button>
+                  }
+                </div>
+              </section>
+            } @empty { <p class="wizard-copy">This template has no recipients configured.</p> }
+          </div>
+        }
+      }
+      @case (3) {
+        <h2>Review document details</h2>
+        <p class="wizard-copy">Next, you’ll place fields on the PDF.</p>
+        <dl class="review-grid">
+          <div><dt>Document</dt><dd>{{ details.controls.title.value }}</dd></div>
+          <div><dt>Email subject</dt><dd>{{ details.controls.subject.value }}</dd></div>
+          <div><dt>Recipients</dt><dd>{{ source() === 'UPLOAD' ? recipients().length : templateRecipients().length }} &middot; {{ signingMode.value === 'SEQUENTIAL' ? 'Sequential' : 'Parallel' }}</dd></div>
+        </dl>
+        <label class="field">Invitation message <textarea [formControl]="details.controls.message" rows="3" maxlength="10000" placeholder="Optional message for your recipients"></textarea></label>
+      }
+    }
+    <zep-feedback [error]="action.error()"/>
+  </div>
+
+  <footer class="wizard-footer">
+    @if (step() === 0) {
+      <button type="button" mat-stroked-button (click)="close()">Cancel</button>
+    } @else {
+      <button type="button" mat-stroked-button [disabled]="action.busy()" (click)="back(); body.focus()">Back</button>
+      @switch (step()) {
+        @case (1) {
+          <button type="button" mat-flat-button [disabled]="!canContinueDocument() || uploading() || loadingTemplate()" (click)="next(); body.focus()">Continue to recipients <zep-icon name="arrow"/></button>
+        }
+        @case (2) {
+          <button type="button" mat-flat-button [disabled]="!canContinueRecipients()" (click)="next(); body.focus()">Review details <zep-icon name="arrow"/></button>
+        }
+        @case (3) {
+          <button type="button" mat-flat-button [disabled]="action.busy()" [attr.aria-busy]="action.busy()" (click)="finish()">
+            @if (action.busy()) { <span class="action-spinner" aria-hidden="true"></span> Creating&hellip; } @else { Prepare document <zep-icon name="arrow"/> }
+          </button>
+        }
+      }
+    }
+  </footer>
+</div>

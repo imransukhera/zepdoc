@@ -1,0 +1,92 @@
+<div class="demo-frame">
+  <div class="demo-bar">
+    <zep-icon name="document"/>
+    <strong>{{ mode() === 'manage' ? 'Envelopes' : agreement().document }}</strong>
+    <span class="demo-status"><i></i>{{ mode() === 'sign' ? (signed() ? 'Signed' : 'Awaiting signature') : mode() === 'send' ? 'Ready to send' : mode() === 'manage' ? 'Workspace' : 'Draft' }}</span>
+  </div>
+  @switch (mode()) {
+    @case ('send') {
+      <div class="demo-content">
+        <div class="content-heading"><div><h4>Recipients</h4><p>Review the people assigned to this agreement.</p></div><zep-icon name="people"/></div>
+        <label class="demo-check"><input type="checkbox" [checked]="!parallel()" (change)="parallel.set(!parallel())"> Sign in order</label>
+        <ol class="recipient-list" [class.unordered]="parallel()">
+          <li><span class="avatar">AC</span><div><b>Avery Clarke</b><small>avery@example.test</small></div><span>Signer</span></li>
+          <li><span class="avatar blue">JL</span><div><b>Jordan Lee</b><small>jordan@example.test</small></div><span>Signer</span></li>
+        </ol>
+        <p class="demo-note">{{ parallel() ? 'Both invitations would go out together.' : 'Jordan would be invited after Avery signs.' }}</p>
+      </div>
+    }
+    @case ('manage') {
+      <div class="demo-content">
+        <div class="content-heading"><div><h4>Recent envelopes</h4><p>Track your outgoing agreements.</p></div><zep-icon name="overview"/></div>
+        <div class="demo-filters" aria-label="Filter sample envelopes">
+          <button type="button" [attr.aria-pressed]="filter() === 'All'" (click)="filter.set('All')">All</button>
+          <button type="button" [attr.aria-pressed]="filter() === 'Completed'" (click)="filter.set('Completed')">Completed</button>
+        </div>
+        <ul class="recipient-list">
+          @for (item of envelopes; track item.name) {
+            @if (filter() === 'All' || item.status === 'Completed') {
+              <li><zep-icon name="document"/><div><b>{{ item.name }}</b><small>{{ item.recipient }}</small></div><span>{{ item.status }}</span></li>
+            }
+          }
+        </ul>
+      </div>
+    }
+    @default {
+      @if (showUpload() && !loaded()) {
+        <div class="upload-demo">
+          <zep-icon name="document"/>
+          <h4>Add your agreement</h4>
+          <p>Load a sample PDF to try placing signing fields.</p>
+          <button class="sign-sample" type="button" (click)="loaded.set(true)">Load sample PDF</button>
+        </div>
+      } @else {
+        <div class="document-workspace" [class.with-tools]="mode() === 'prepare' && interactive()">
+          @if (mode() === 'prepare' && interactive()) {
+            <div class="demo-tools" aria-label="Sample document tools">
+              <span>Assign to</span>
+              <div class="demo-recipient"><span class="avatar">AC</span><strong>Avery Clarke</strong></div>
+              <span>Signing fields</span>
+              @for (option of ['Signature', 'Date']; track option) {
+                <button type="button" [attr.aria-pressed]="field() === option" (click)="field.set(option === 'Date' ? 'Date' : 'Signature')">
+                  <zep-icon [name]="option === 'Date' ? 'history' : 'pen'"/>{{ option }}
+                </button>
+              }
+            </div>
+          }
+          <div class="demo-paper">
+            <div class="paper-party">{{ agreement().party }}</div>
+            <h4>{{ agreement().document }}</h4>
+            <p>This agreement {{ agreement().purpose }}</p>
+            <strong class="paper-label">Scope of work</strong>
+            <p>Both parties will confirm the schedule and notify each other of changes before the next milestone.</p>
+            <div class="paper-fields">
+              <div [class.highlight]="field() === 'Signature' && mode() === 'prepare'">
+                <small>Signature</small>
+                @if (mode() === 'sign' && !signed()) {
+                  <button class="sign-sample" type="button" (click)="signed.set(true)">Sign sample</button>
+                } @else if (showUpload() && !placed().Signature) {
+                  <button type="button" class="place-sample" (click)="place('Signature')">Place signature</button>
+                } @else {
+                  <b [class.signature]="signed() && mode() === 'sign'">{{ signed() && mode() === 'sign' ? 'Avery Clarke' : 'Avery Clarke · Sign here' }}</b>
+                }
+              </div>
+              <div [class.highlight]="field() === 'Date' && mode() === 'prepare'">
+                <small>Date</small>
+                @if (showUpload() && !placed().Date) {
+                  <button type="button" class="place-sample" (click)="place('Date')">Place date</button>
+                } @else {
+                  <b>{{ signed() && mode() === 'sign' ? 'Dec 15, 2026' : 'MM / DD / YYYY' }}</b>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  }
+  <div class="demo-foot">
+    <span>{{ mode() === 'manage' ? 'Sample workspace' : showUpload() && !loaded() ? 'No sample loaded' : 'Sample document · Page 1 of 1' }}</span>
+    @if (mode() !== 'manage' && (!showUpload() || loaded())) { <span>Avery Clarke</span> }
+  </div>
+</div>

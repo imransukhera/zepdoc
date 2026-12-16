@@ -1,0 +1,63 @@
+<section class="auth-card panel stack" aria-labelledby="account-heading">
+  <header>
+    <h1 id="account-heading">{{ title() }}</h1>
+    @if (description()) { <p class="muted">{{description()}}</p> }
+  </header>
+  <zep-feedback [error]="error()" [loading]="false"/>
+  @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+  @if (mode !== 'oauth') {
+    @if ((mode === 'login' || mode === 'signup') && step() === 'entry') {
+      <div class="auth-providers">
+        <a mat-stroked-button [href]="oauthLink('google')"><strong class="google-mark" aria-hidden="true">G</strong> Continue with Google</a>
+        <a mat-stroked-button [href]="oauthLink('github')">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.75c-2.78.61-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.64.35-1.08.64-1.33-2.22-.25-4.56-1.12-4.56-4.94 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.83-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.62c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+          Continue with GitHub
+        </a>
+      </div>
+      <div class="auth-divider"><span>Or continue with email</span></div>
+    }
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy()">
+      @if (step() === 'code') {
+        <mat-form-field appearance="outline"><mat-label>Verification code</mat-label>
+          <input matInput formControlName="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" required>
+          <mat-hint>Enter the six digits from your email.</mat-hint>
+        </mat-form-field>
+      } @else if (step() === 'reset' || mode === 'reset') {
+        <mat-form-field appearance="outline"><mat-label>New password</mat-label><input matInput formControlName="password" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" required>
+          <button mat-button matSuffix type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">{{showPassword() ? 'Hide' : 'Show'}}</button></mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Confirm password</mat-label><input matInput formControlName="confirm" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" required></mat-form-field>
+      } @else if (mode !== 'verify') {
+        @if (mode === 'signup') {
+          <div class="auth-name-grid">
+            <mat-form-field appearance="outline"><mat-label>First name</mat-label><input matInput formControlName="firstName" autocomplete="given-name" maxlength="50" required></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Last name</mat-label><input matInput formControlName="lastName" autocomplete="family-name" maxlength="50"></mat-form-field>
+          </div>
+        }
+        <mat-form-field appearance="outline"><mat-label>Email address</mat-label><input matInput formControlName="email" type="email" autocomplete="email" maxlength="254" required>
+          @if (form.controls.email.hasError('email')) { <mat-error>Enter a valid email address.</mat-error> }
+        </mat-form-field>
+        @if (mode !== 'forgot') {
+          <mat-form-field appearance="outline"><mat-label>Password</mat-label>
+            <input matInput formControlName="password" [type]="showPassword() ? 'text' : 'password'" [attr.autocomplete]="mode === 'login' ? 'current-password' : 'new-password'" required>
+            <button mat-button matSuffix type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">{{showPassword() ? 'Hide' : 'Show'}}</button>
+          </mat-form-field>
+        }
+        @if (mode === 'signup') {
+          <mat-form-field appearance="outline"><mat-label>Confirm password</mat-label><input matInput formControlName="confirm" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" required></mat-form-field>
+        }
+        @if (mode === 'login') { <a class="auth-recovery" routerLink="/forgot-password">Forgot password?</a> }
+      }
+      @if (step() === 'code' || mode !== 'verify' || token) {
+        <button mat-flat-button type="submit" class="auth-submit" [disabled]="busy() || verified()" [attr.aria-busy]="busy()">
+          @if (busy()) { <span class="auth-button-spinner" aria-hidden="true"></span><span>Loading…</span> }
+          @else { {{ step() === 'code' ? 'Verify code' : step() === 'reset' || mode === 'reset' ? 'Save password' : mode === 'forgot' ? 'Send recovery code' : title() }} }
+        </button>
+      }
+    </form>
+    @if (step() === 'code' && mode !== 'forgot') { <button mat-button (click)="resend()" [disabled]="busy()">Resend code</button> }
+  }
+  <nav class="auth-links" aria-label="Account links">
+    @if (mode !== 'login') { <a routerLink="/login" [queryParams]="next ? {next} : null">Back to log in</a> }
+    @if (mode === 'login') { <span class="muted">New to Zep docx?</span> <a routerLink="/signup" [queryParams]="next ? {next} : null">Create an account</a> }
+  </nav>
+</section>

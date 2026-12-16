@@ -1,0 +1,64 @@
+:host { display:block; min-width:0; }
+.skeleton-layout { display:grid; gap:12px; }
+.placeholder-copy { display:grid; gap:7px; min-width:0; }
+.placeholder-title { inline-size:min(100%, 190px); block-size:16px; }
+.placeholder-icon { inline-size:34px; block-size:34px; border-radius:8px; }
+.placeholder-action { inline-size:105px; block-size:34px; border-radius:7px; margin-block-start:2px; }
+.placeholder-input { block-size:36px; border-radius:7px; opacity:.8; }
+.skeleton-form .short { max-inline-size:105px; }
+
+.placeholder-table {
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--surface);
+}
+.placeholder-table-row {
+  display:grid;
+  grid-template-columns:minmax(0,1.8fr) repeat(var(--columns),minmax(0,1fr));
+  align-items:center;
+  gap:clamp(8px,2vw,20px);
+  padding:13px clamp(9px,2vw,16px);
+  min-block-size:52px;
+}
+.placeholder-table-row + .placeholder-table-row { border-block-start:1px solid var(--line); }
+.placeholder-table-head { min-block-size:40px; background:var(--surface-muted); }
+.placeholder-table-head .skeleton-line { inline-size:70%; block-size:9px; }
+.placeholder-table-row .placeholder-copy:not(:first-child) { inline-size:85%; }
+
+.placeholder-list-row,.skeleton-heading {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+}
+.placeholder-list-row { min-block-size:48px; }
+.placeholder-list-row + .placeholder-list-row { border-block-start:1px solid var(--line); padding-block-start:8px; }
+.skeleton-heading { min-block-size:54px; }
+.skeleton-heading .short { max-inline-size:150px; }
+
+.skeleton-document { padding:8px; }
+.placeholder-sheet {
+  display:grid;
+  align-content:start;
+  gap:clamp(14px,3vw,24px);
+  inline-size:min(100%, 520px);
+  min-block-size:clamp(220px,45vw,410px);
+  padding:clamp(16px,4vw,36px);
+  margin-inline:auto;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--surface);
+}
+.skeleton-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.placeholder-metric { display:grid; gap:9px; min-block-size:142px; padding:clamp(12px,1.6vw,20px); }
+.placeholder-value { inline-size:35%; block-size:23px; border-radius:6px; }
+.placeholder-chart-plot { display:grid; align-content:space-between; gap:16px; min-block-size:190px; }
+.placeholder-chart-plot .skeleton-line { block-size:2px; opacity:.65; }
+
+@media (max-width:700px) {
+  .skeleton-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:355px) {
+  .skeleton-metrics { grid-template-columns:minmax(0,1fr); }
+}

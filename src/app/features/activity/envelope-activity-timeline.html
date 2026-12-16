@@ -1,0 +1,55 @@
+<section class="panel activity-panel" aria-labelledby="envelope-activity-heading">
+  <header class="activity-heading">
+    <span class="activity-icon heading-icon"><zep-icon name="history"/></span>
+    <h2 id="envelope-activity-heading">Document activity</h2>
+    <button type="button" mat-icon-button class="activity-refresh" aria-label="Refresh activity" title="Refresh activity"
+      [disabled]="state.loading()" (click)="load()"><zep-icon name="refresh"/></button>
+  </header>
+  <zep-feedback [error]="state.error()"/>
+  @if (state.loading() && !state.data()) { <zep-skeleton layout="list" label="Loading document activity"/> }
+  @if (state.data(); as page) {
+    @if (page.items.length) {
+      <ol class="activity-list">
+        @for (event of page.items; track event.id) {
+          <li class="activity-event">
+            <span class="activity-icon event-icon"><zep-icon [name]="icon(event)"/></span>
+            <div class="activity-content">
+              <p class="activity-title">
+                {{ title(event.eventType) }}
+                @if (event.recipientName) { <span class="recipient-name">&middot; {{ event.recipientName }}</span> }
+              </p>
+              <p class="activity-meta">
+                {{ category(event) }} &middot; {{ event.actorName }}
+                @if (event.revisionNumber) {
+                  &middot;
+                  @if (event.revisionId) {
+                    <a [routerLink]="['/envelopes', envelopeId(), 'revisions']" [queryParams]="{ revision: event.revisionId }">Revision {{ event.revisionNumber }}</a>
+                  } @else { Revision {{ event.revisionNumber }} }
+                }
+              </p>
+              @if (details(event); as fields) {
+                @if (fields.length) {
+                  <details class="activity-details">
+                    <summary>Event details</summary>
+                    <dl>
+                      @for (field of fields; track field.label) {
+                        <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>
+                      }
+                    </dl>
+                  </details>
+                }
+              }
+            </div>
+            <time [attr.datetime]="event.createdAt">{{ event.createdAt | date:'MMM d, y, h:mm a' }}</time>
+          </li>
+        }
+      </ol>
+      @if (page.pageInfo.hasNextPage) {
+        <button type="button" mat-stroked-button class="activity-more" (click)="load(true)" [disabled]="state.loading()">
+          {{ state.loading() ? 'Loading activity' : 'Load more activity' }}
+        </button>
+      }
+    } @else { <p class="activity-empty">No activity recorded yet.</p> }
+  }
+</section>
+

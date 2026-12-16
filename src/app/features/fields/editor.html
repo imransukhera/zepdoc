@@ -1,0 +1,196 @@
+<div class="prepare-shell">
+  <header class="prepare-topbar">
+    <div class="prepare-title">
+      <a class="prepare-back" [routerLink]="back" [attr.aria-label]="isTemplate ? 'Back to template overview' : 'Back to document overview'">
+        <span aria-hidden="true">&#8592;</span>
+      </a>
+      <img class="prepare-brand" src="assets/brand.svg" width="32" height="32" alt="" />
+      <div>
+        <h1 class="prepare-document-name">{{ state.data()?.title || 'Prepare document' }}</h1>
+        @if (!lockedEnvelope()) {
+          <span class="prepare-save-state" [class.pending]="sync.pending()" aria-live="polite">
+            {{ sync.saving() ? 'Saving fields…' : sync.pending() ? 'Unsaved changes' : state.data() ? 'All changes saved' : '' }}
+          </span>
+        }
+      </div>
+    </div>
+    @if (!lockedEnvelope()) {
+      <div class="prepare-actions">
+        <button mat-stroked-button (click)="save()" [disabled]="!sync.pending() || sync.saving() || sync.conflict()" [attr.aria-busy]="sync.saving()">
+          <span>Save</span>
+        </button>
+        <button mat-flat-button (click)="review()" [disabled]="!state.data() || action.busy() || sync.conflict()" [attr.aria-busy]="action.busy()">
+          <span>{{ templateSetup ? 'Review template' : isTemplate ? 'Validate template' : 'Review & send' }}</span>
+        </button>
+      </div>
+    }
+  </header>
+  @if (templateSetup) { <zep-wizard-stepper class="prepare-steps" [steps]="templateSteps" [compactSteps]="compactTemplateSteps" [step]="3" label="Template setup steps"/> }
+  <zep-feedback [error]="state.error() || sync.error() || action.error()"/>
+  @if (state.loading() && !state.data()) {
+    <div class="editor-grid">
+      <zep-skeleton layout="list" label="Loading field palette" class="field-palette" [rows]="4"/>
+      <zep-skeleton layout="document" label="Loading document preparation" class="panel"/>
+    </div>
+   }
+  @if (sync.error() || state.error()) { <div><button mat-stroked-button (click)="reload()" [disabled]="sync.saving() || action.busy()">Reload working configuration</button></div> }
+  @if (validation(); as result) {
+    <div class="panel"><p>{{ result.valid ? 'The template passed validation.' : 'Resolve the validation errors.' }}</p>
+      @for (issue of result.errors.concat(result.warnings); track $index) { <p>{{ issue.message }}</p> }</div>
+  }
+  @if (state.data(); as data) {
+    @if(data.currentRevisionId;as revisionId){
+      <nav workspacePills class="document-view-tabs" aria-label="Document views">
+        <button type="button" [class.active]="documentView() === 'prepare'" [attr.aria-current]="documentView() === 'prepare' ? 'page' : null" [disabled]="lockedEnvelope()" (click)="showPrepare()">Prepare</button>
+        <button type="button" [class.active]="documentView() === 'preview'" [attr.aria-current]="documentView() === 'preview' ? 'page' : null" [disabled]="completed()" (click)="showPreview()">Live signing preview</button>
+        <button type="button" [class.active]="documentView() === 'finalized'" [attr.aria-current]="documentView() === 'finalized' ? 'page' : null" [disabled]="!finalizedViewEnabled()" [attr.title]="finalizedViewEnabled() ? 'Show finalized document' : 'Available after signing and finalization complete'" (click)="showFinalized()">Finalized document</button>
+      </nav>
+    }
+    @if(lockedEnvelope() && !data.currentRevisionId) {
+      <p class="notice">This envelope has no issued revision available to view.</p>
+    } @else if(documentView() === 'preview') {
+      <zep-feedback [error]="preview.error()"/>
+      @if (preview.loading() && !preview.data()) { <zep-skeleton layout="document" label="Loading live signing preview" class="panel"/> }
+      @if (preview.error()) {
+        <button mat-stroked-button type="button" (click)="showPreview()">Retry preview</button>
+      }
+      @if (preview.data(); as source) {
+      <section class="same-page-preview" aria-label="Live signing preview">
+        <div class="same-page-preview-status"><span class="live-dot"></span><strong>Live signing preview</strong>
+          @for(person of source.recipients; track person.recipientId) { <span [class.complete]="person.status === 'COMPLETED'">{{ person.name }} · {{ person.status }}</span> }
+        </div>
+        <zep-pdf-viewer [url]="source.url" [page]="page()" (pageChange)="setPage($event)">
+          @for(field of source.fields; track field.fieldId) {
+            @if(field.pageNumber === page()) {
+              <span class="live-preview-field" [class.submitted]="!!field.submittedAt"
+                [style.left.%]="field.x*100" [style.top.%]="field.y*100" [style.width.%]="field.width*100" [style.height.%]="field.height*100">
+                @if(field.submittedAt && field.signaturePreviewUrl) { <img [src]="field.signaturePreviewUrl" [alt]="field.label || field.type"> }
+                @else if(field.submittedAt) { {{ field.signatureText || displayPreviewValue(field.value) || field.label || field.type }} }
+                @else { {{ field.label || field.type }} }
+              </span>
+            }
+          }
+        </zep-pdf-viewer>
+      </section>
+      }
+    } @else if(documentView() === 'finalized') {
+      @if(data.currentRevisionId; as revisionId) { <section class="same-page-finalized"><zep-finalization [envelopeId]="id" [revisionId]="revisionId"/></section> }
+    } @else {
+    <div class="editor-grid">
+      <aside class="field-palette" aria-label="Field palette">
+        <div class="palette-heading">
+          <span>Field palette</span>
+          <span class="palette-help">Drag or tap</span>
+        </div>
+        <label class="palette-recipient">{{ isTemplate ? 'Assigned placeholder' : 'Assigned recipient' }}
+          <select [formControl]="recipient"><option value="">Choose signer</option>
+            @for (person of data.recipients; track person.id) { @if (person.role === 'SIGNER') { <option [value]="person.id">{{ person.name }}</option> } }
+          </select>
+        </label>
+        <div class="palette-tabs" aria-label="Field categories">
+          <button type="button" [class.active]="paletteMode() === 'STANDARD'" [attr.aria-pressed]="paletteMode() === 'STANDARD'" (click)="paletteMode.set('STANDARD')">Standard</button>
+          <button type="button" [class.active]="paletteMode() === 'AUTO_FILL'" [attr.aria-pressed]="paletteMode() === 'AUTO_FILL'" (click)="paletteMode.set('AUTO_FILL')">Auto-fill</button>
+        </div>
+        <div class="palette-grid">
+          @for (item of activePalette(); track item) {
+            <button type="button" class="palette-field" [class.selected]="type() === item"
+              [draggable]="editable && !!recipient.value" [disabled]="!editable || !recipient.value"
+              (dragstart)="dragStart($event,item)" (click)="type.set(item)" [attr.aria-label]="'Choose ' + name(item)">
+              <span class="palette-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path [attr.d]="fieldIconPaths[item]"/></svg>
+              </span>
+              <span>{{ name(item) }}</span>
+            </button>
+          }
+        </div>
+      </aside>
+      <section class="document-stage"><zep-pdf-viewer [url]="data.url" [page]="page()" (pageChange)="setPage($event)" (rotationChange)="rotated.set($event)"
+        [surfaceCursor]="placementCursor()" (surfaceClick)="place($event)" (surfaceDrop)="drop($event)">
+        @for (item of fields(); track item.id) {
+          @let rect = geometry(item);
+          <div class="field-box" [style.left.%]="rect.x*100" [style.top.%]="rect.y*100" [style.width.%]="rect.width*100"
+            [style.height.%]="rect.height*100" [style.--field-color]="color(item.recipientId)" [class.selected]="selected() === item.id"
+            [class.required-field]="item.required"
+            (pointerdown)="down($event,item)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)" (lostpointercapture)="up($event)">
+            <button #fieldButton type="button" class="field-name" (click)="select(item); $event.stopPropagation()" [attr.aria-pressed]="selected() === item.id"
+              [attr.aria-label]="'Select ' + (item.label || name(item.type)) + ' for ' + recipientName(item.recipientId)">
+              <span class="field-recipient-avatar" [style.background]="color(item.recipientId)" [attr.title]="recipientName(item.recipientId)">{{ recipientInitials(item.recipientId) }}</span>
+              <span class="field-type-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path [attr.d]="fieldIconPaths[item.type]"/></svg>
+              </span>
+              <span class="field-label-text">{{ item.label || name(item.type) }}</span>
+            </button>
+            @if (editable && selected() === item.id) { <span class="resize" aria-hidden="true" (pointerdown)="down($event,item,true)"
+              (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)" (lostpointercapture)="up($event)"></span> }
+          </div>
+          @if (selected() === item.id) {
+            <span class="field-properties-pointer" aria-hidden="true"
+              [style.--anchor-x]="(rect.x + rect.width / 2) * 100 + '%'"
+              [style.--anchor-y]="(rect.y + rect.height) * 100 + '%'"></span>
+            <form class="field-properties-popover"
+              aria-label="Field properties"
+              [style.--anchor-x]="(rect.x + rect.width / 2) * 100 + '%'"
+              [style.--anchor-y]="(rect.y + rect.height) * 100 + '%'"
+              [formGroup]="properties" (ngSubmit)="saveProperties(item)"
+              (keydown.escape)="closeProperties(); fieldButton.focus({preventScroll: true})"
+              (drop)="$event.preventDefault(); $event.stopPropagation()">
+              <header class="field-properties-heading">
+                <span class="field-properties-avatar" [style.background]="color(item.recipientId)">{{ recipientInitials(item.recipientId) }}</span>
+                <label class="field field-properties-recipient">
+                  {{ isTemplate ? 'Assigned placeholder' : 'Person completing this field' }}
+                  <select formControlName="recipientId">@for (person of data.recipients; track person.id) {
+                    @if (person.role === 'SIGNER') { <option [value]="person.id">{{ person.name }}</option> }
+                  }</select>
+                </label>
+                <button type="button" class="field-properties-close" aria-label="Close field properties"
+                  (click)="closeProperties(); fieldButton.focus({preventScroll: true})">&times;</button>
+              </header>
+
+              <div class="field-properties-body">
+                <div class="field-properties-required">
+                  <label><input formControlName="required" type="checkbox"> Required</label>
+                  <button mat-button type="button" class="field-delete" (click)="remove(item)" [disabled]="!editable">Delete</button>
+                </div>
+
+                <details class="field-properties-advanced">
+                  <summary>Advanced settings</summary>
+                  <div class="field-properties-advanced-content">
+                    <div class="field-properties-grid">
+                      <label class="field">Label<input formControlName="label" placeholder="Optional label"></label>
+                      <label class="field">Placeholder<input formControlName="placeholder" placeholder="Placeholder text"></label>
+                    </div>
+                    @if (['TEXT','TEXTAREA','NUMBER','DATE'].includes(item.type)) {
+                      <div class="field-properties-grid">
+                        <label class="field">Minimum<input formControlName="min"></label>
+                        <label class="field">Maximum<input formControlName="max"></label>
+                      </div>
+                      @if (item.type === 'NUMBER') { <label class="field">Step<input formControlName="step"></label> }
+                      @if (item.type === 'TEXT' || item.type === 'TEXTAREA') { <label class="field">Pattern<input formControlName="pattern"></label> }
+                    }
+                    @if (item.type === 'DROPDOWN') { <label class="field">Options (label | value)<textarea formControlName="options" rows="3"></textarea></label> }
+                    @if (item.type === 'RADIO') {
+                      <label class="field">Radio group<input formControlName="group"></label>
+                      <label class="field">Option value<input formControlName="optionValue"></label>
+                    }
+                    @if (prefillable(item.type)) {
+                      <label><input type="checkbox" formControlName="prefill"> Prefilled and read-only</label>
+                      @if (properties.controls.prefill.value) { <label class="field">Prefilled value<input formControlName="prefilled"></label> }
+                    }
+                  </div>
+                </details>
+              </div>
+
+              @if (propertyAction.error(); as error) { <p class="property-error" role="alert">{{ error }}</p> }
+              <footer class="field-properties-actions">
+                <button mat-button type="button" (click)="duplicate(item)" [disabled]="!editable || item.type === 'RADIO'">Duplicate</button>
+                <button mat-flat-button [disabled]="!editable || propertyAction.busy() || properties.pristine">Apply</button>
+              </footer>
+            </form>
+          }
+        }
+      </zep-pdf-viewer>
+      </section>
+    </div>
+    }
+  }
+</div>

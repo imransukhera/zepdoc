@@ -1,0 +1,8 @@
+node_modules/
+.angular/
+.tooling/
+dist/
+playwright-report/
+test-results/
+.previous-*
+.baseline.tmp

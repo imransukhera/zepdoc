@@ -1,0 +1,53 @@
+.template-step-heading, .placeholder-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.template-step-heading h2 { margin: 0; }
+.template-fields .required-mark { display: inline; }
+.template-fields select { min-height: 44px; }
+.template-fields textarea { background: var(--surface-muted); }
+.template-drop {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 230px;
+  padding: 22px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+.template-drop .wizard-mark { margin-bottom: 4px; }
+.template-drop button { margin-top: 6px; }
+.placeholder-empty p { max-width: 45ch; }
+.template-file, .placeholder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-muted);
+}
+.template-file div, .placeholder-row > div:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.template-file strong, .template-file small, .placeholder-row small { display: block; }
+.template-file small, .placeholder-row small { color: var(--muted); font-size: .8rem; }
+.template-file progress { width: min(220px, 100%); accent-color: var(--primary); }
+.placeholder-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0 0 12px; }
+.placeholder-row strong { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
+.placeholder-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; }
+.placeholder-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.placeholder-actions button { min-width: 36px; padding-inline: 8px; }
+@media (max-width: 560px) {
+  .placeholder-row { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .placeholder-actions { justify-content: flex-start; }
+  .template-file { flex-wrap: wrap; }
+  .wizard-footer { flex-wrap: wrap; }
+  .wizard-footer > * { flex: 1 0 100%; }
+}
+

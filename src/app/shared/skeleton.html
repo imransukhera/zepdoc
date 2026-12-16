@@ -1,0 +1,76 @@
+<div role="status"><span class="sr-only">{{ label() }}</span></div>
+<div aria-hidden="true" [class]="'skeleton-layout skeleton-' + layout()">
+  @switch (layout()) {
+    @case ('table') {
+      <div class="placeholder-table" [style.--columns]="columns() - 1">
+        <div class="placeholder-table-row placeholder-table-head">
+          @for (column of columnIndexes(); track column) { <span class="skeleton-line"></span> }
+        </div>
+        @for (row of rowIndexes(); track row) {
+          <div class="placeholder-table-row">
+            @for (column of columnIndexes(); track column) {
+              <div class="placeholder-copy">
+                <span class="skeleton-line"></span>
+                @if ($first) { <span class="skeleton-line short"></span> }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+    @case ('list') {
+      @for (row of rowIndexes(); track row) {
+        <div class="placeholder-list-row">
+          <span class="skeleton-line placeholder-icon"></span>
+          <div class="placeholder-copy"><span class="skeleton-line"></span><span class="skeleton-line short"></span></div>
+        </div>
+      }
+    }
+    @case ('form') {
+      <span class="skeleton-line placeholder-title"></span>
+      @for (row of rowIndexes(); track row) {
+        <div class="placeholder-copy">
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line placeholder-input"></span>
+        </div>
+      }
+      <span class="skeleton-line placeholder-action"></span>
+    }
+    @case ('document') {
+      <div class="placeholder-sheet">
+        <span class="skeleton-line placeholder-title"></span>
+        @for (row of rowIndexes(); track row) {
+          <div class="placeholder-copy">
+            <span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line short"></span>
+          </div>
+        }
+      </div>
+    }
+    @case ('metrics') {
+      @for (row of rowIndexes(); track row) {
+        <div class="panel placeholder-metric">
+          <span class="skeleton-line placeholder-icon"></span>
+          <span class="skeleton-line short"></span>
+          <span class="skeleton-line placeholder-value"></span>
+          <span class="skeleton-line"></span>
+        </div>
+      }
+    }
+    @case ('chart') {
+      <span class="skeleton-line placeholder-title"></span>
+      <div class="placeholder-chart-plot">
+        @for (row of rowIndexes(); track row) { <span class="skeleton-line"></span> }
+      </div>
+    }
+    @case ('summary') {
+      <span class="skeleton-line placeholder-title"></span>
+      @for (row of rowIndexes(); track row) {
+        <span class="skeleton-line" [class.short]="$even"></span>
+      }
+    }
+    @case ('heading') {
+      <span class="skeleton-line placeholder-icon"></span>
+      <div class="placeholder-copy"><span class="skeleton-line placeholder-title"></span><span class="skeleton-line short"></span></div>
+    }
+  }
+</div>

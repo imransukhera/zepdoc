@@ -1,0 +1,151 @@
+@let session = context();
+<header class="sign-header">
+  <div class="sign-header-context"><zep-brand/>
+    @if (session) { <div><strong>{{session.title}}</strong><small>@if (session.senderName) { Requested by {{session.senderName}} · } Revision {{session.revisionNumber}}</small></div> }
+  </div>
+  <div class="sign-header-actions">
+    @if (session) { <span class="secure-label"><span aria-hidden="true">●</span> Secure signing</span> }
+    <zep-theme/>
+    @if (session && (!session.consentRequired || session.consentAccepted)) {
+      <button mat-stroked-button (click)="end()" [disabled]="action.busy()">
+        @if (action.busy()) { <span class="action-spinner" aria-hidden="true"></span><span>Loading…</span> } @else { <span>End session</span> }
+      </button>
+      @if (session.permissions.canSubmit || session.permissions.canApprove) {
+        <button mat-flat-button [disabled]="action.busy() || !url()" (click)="review(!session.permissions.canSubmit)">
+            @if (action.busy()) { <span class="action-spinner" aria-hidden="true"></span><span>Loading…</span> }
+            @else { {{ session.permissions.canSubmit ? 'Review and finish' : 'Review approval' }} }
+        </button>
+      }
+    }
+  </div>
+</header>
+<main id="main-content" class="sign-content stack">
+  <zep-feedback [error]="action.error()" [loading]="action.busy() && !session"/>
+  @if (pdfError()) { <p class="notice error signing-document-error" role="alert">{{pdfError()}} <button type="button" mat-button (click)="loadDocument()" [disabled]="action.busy()">Retry PDF</button></p> }
+  @if (result(); as completed) {
+    <section class="sign-card panel stack"><div class="record-mark"><zep-icon name="document"/></div>
+      <h1>{{ submitted()?.approval ? 'Approval submitted' : 'Signature submitted' }}</h1>
+      <p><strong>{{submitted()?.title}}</strong> · Revision {{submitted()?.revision}}</p>
+      <p>{{submitted()?.recipient}} @if(completed.completedAt){ · {{completed.completedAt | date:'medium'}} }</p>
+      @if(completed.status === 'AWAITING_OTHER_RECIPIENTS'){ <p class="notice">Waiting for the remaining recipients to respond.</p> }
+      @else if(completed.status){ <div><zep-status [value]="completed.status"/></div> }
+    </section>
+    @if(completed.completionAccessToken; as token){ <div class="sign-result"><zep-finalization [completionToken]="token"/></div> }
+    @else { <p class="sign-result muted">Use your completion link when the agreement is ready.</p> }
+  } @else if (ended()) {
+    <section class="sign-card panel stack"><h1>Signing session ended</h1><p>Use the original invitation to return if the request is still open.</p></section>
+  } @else if (session) {
+    @if (session.consentRequired && !session.consentAccepted) {
+      <section class="sign-card panel stack" aria-labelledby="consent-heading"><div class="record-mark"><zep-icon name="document"/></div>
+        <h1 id="consent-heading">Review your agreement</h1><p><strong>{{session.title}}</strong></p>
+        <p>For {{session.recipient.name}} @if(session.senderName){ · Sent by {{session.senderName}} }</p>
+        <p>Review the issued PDF, complete your assigned fields, then confirm your response.</p>
+        @if(session.consentText){<p class="muted">{{session.consentText}}</p>}
+        <label class="check-panel"><input type="checkbox" [(ngModel)]="consent"> I consent to use electronic records and signatures for this request.</label>
+        <button mat-flat-button (click)="acceptConsent()" [disabled]="!consent || action.busy()" [attr.aria-busy]="action.busy()">
+          @if (action.busy()) { <span class="action-spinner" aria-hidden="true"></span><span>Opening…</span> } @else { <span>Start signing</span> }
+        </button>
+      </section>
+    } @else if (url(); as documentUrl) {
+      <section class="sign-progress panel" aria-label="Signing progress"><div class="section-heading">
+        <strong>{{progress().completed}} of {{progress().total}} required editable fields completed</strong>
+        <span class="muted" role="status">{{ !connectivity.online() ? 'Offline' : saving() ? 'Saving changes…' : saveError() ? 'Save failed' : dirty().size ? 'Unsaved changes' : 'All changes saved' }}</span>
+      </div>
+      @if (progress().total) {
+        <progress class="progress-track" max="100" [value]="percent()" aria-label="Required field completion"></progress>
+        <small class="muted">{{percent()}}% · {{progress().total-progress().completed}} remaining</small>
+      }
+      @if (saveError()) { <p class="notice error" role="alert">{{saveError()}}</p> }
+      </section>
+      <div class="sign-grid">
+        <section class="panel sign-document"><zep-pdf-viewer [url]="documentUrl" [page]="page()" (pageChange)="page.set($event)" (pageRendered)="reveal($event)">
+          @for (field of visible(); track field.fieldId) {
+            @if (drafts()[field.fieldId]; as draft) {
+              <button type="button" class="sign-field" [id]="'sign-overlay-'+field.fieldId" [class.selected]="activeField() === field.fieldId"
+                [class.readonly]="!editable(field)" [style.left.%]="field.x*100" [style.top.%]="field.y*100"
+                [style.width.%]="field.width*100" [style.height.%]="field.height*100" [attr.aria-label]="fieldLabel(field) + (field.required ? ' (required)' : '')"
+                [disabled]="!field.assignedToViewer" (click)="focus(field)">
+                @if (draft.signature?.previewUrl; as preview) { <img [src]="preview" [alt]="fieldLabel(field)"> }
+                @else { {{ draft.signature?.text || displayedValue(field,draft) || fieldLabel(field) }}{{ field.required && !draft.signature ? ' *' : '' }} }
+              </button>
+            }
+          }
+        </zep-pdf-viewer></section>
+        <aside class="panel sign-inspector stack" aria-label="Assigned fields and controls">
+          <div class="section-heading"><h2>Signing fields</h2><small class="muted">Page {{page()}}</small></div>
+          <div class="flex flex-wrap gap-2"><button mat-stroked-button (click)="previousField()" [disabled]="assigned()[0]?.fieldId === activeField() || !activeField()">Previous field</button>
+            <button mat-stroked-button (click)="nextRequired()" [disabled]="!progress().missing.length">Next required</button></div>
+          @if (selected(); as field) {
+            @if (drafts()[field.fieldId]; as draft) {
+              <div class="field-form stack">
+                @if (editable(field)) {
+                  <label class="field" [for]="'sign-control-'+field.fieldId">{{ fieldLabel(field) }}{{ field.required ? ' (required)' : '' }}</label>
+                  @if (isSignature(field)) {
+                    @if (draft.signature?.previewUrl; as preview) { <img class="signature-preview" [src]="preview" [alt]="fieldLabel(field)"> }
+                    <button mat-stroked-button [id]="'sign-control-'+field.fieldId" [attr.aria-label]="draft.signature ? 'Change draft mark' : 'Adopt ' + fieldLabel(field)" (click)="adopt(field)" [disabled]="action.busy()">
+                      {{ draft.signature ? 'Change draft mark' : 'Adopt ' + fieldLabel(field) }}</button>
+                    @if (draft.signature) { <button type="button" mat-button (click)="clearSignature(field)" [disabled]="action.busy()">Clear draft mark</button> }
+                  } @else {
+                    @switch (field.type) {
+                      @case ('CHECKBOX') { <input type="checkbox" [id]="'sign-control-'+field.fieldId" [checked]="draft.input === true"
+                        (change)="change(field,$any($event.target).checked)" [disabled]="action.busy()"> }
+                      @case ('RADIO') {
+                        <label><input type="radio" [name]="field.radioGroupId || field.fieldId" [id]="'sign-control-'+field.fieldId"
+                          [checked]="draft.input !== null" (change)="change(field,'' + field.configuration?.['optionValue'])" [disabled]="action.busy()"> Select this option</label>
+                        @if(draft.input !== null){ <button mat-button type="button" (click)="change(field,null)" [disabled]="action.busy()">Clear choice</button> }
+                      }
+                      @case ('DROPDOWN') { <select [id]="'sign-control-'+field.fieldId" [ngModel]="draft.input" (ngModelChange)="change(field,$event || null)" [disabled]="action.busy()">
+                        <option [ngValue]="null">Choose</option>@for (option of fieldOptions(field); track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select> }
+                      @case ('TEXTAREA') { <textarea [id]="'sign-control-'+field.fieldId" [placeholder]="field.placeholder || ''"
+                        [ngModel]="draft.input" (ngModelChange)="change(field,$event)" [disabled]="action.busy()"></textarea> }
+                      @case ('ATTACHMENT') { <p>Contact the sender about the requested attachment.</p> }
+                      @default { <input [id]="'sign-control-'+field.fieldId" [type]="field.type === 'DATE' ? 'date' : field.type === 'EMAIL' ? 'email' : 'text'"
+                        [attr.inputmode]="field.type === 'NUMBER' ? 'decimal' : null" [placeholder]="field.placeholder || ''"
+                        [ngModel]="draft.input" (ngModelChange)="change(field,$event)" [disabled]="action.busy()"> }
+                    }
+                  }
+                  @if (fieldError(field,draft); as error) { <small role="status">{{ error }}</small> }
+                } @else { <p [id]="'sign-control-'+field.fieldId" tabindex="-1">{{ fieldLabel(field) }} · {{ displayedValue(field,draft) || 'Read only' }}</p> }
+              </div>
+            }
+          }
+          <details open><summary>Your fields ({{assigned().length}})</summary><ul class="sign-field-list">
+            @for (field of assigned(); track field.fieldId) {
+              <li><button type="button" [attr.aria-current]="activeField() === field.fieldId ? 'true' : null" (click)="focus(field)">
+                <span>{{fieldLabel(field)}}{{field.required ? ' *' : ''}}<small>Page {{field.pageNumber}}</small></span>
+                <small>{{ field.status === 'SUBMITTED' ? 'Submitted' : !editable(field) ? 'Read only' : isComplete(field,drafts()[field.fieldId]) ? 'Filled' : 'Open' }}</small>
+              </button></li>
+            } @empty { <li class="muted">No fields are assigned to you.</li> }
+          </ul></details>
+          @if(session.permissions.canEditDraftFields){<div><button mat-button (click)="save()" [disabled]="action.busy() || saving() || !dirty().size || !connectivity.online()" [attr.aria-busy]="saving()">
+            @if (saving()) { <span class="action-spinner" aria-hidden="true"></span><span>Saving…</span> } @else { <span>Save draft</span> }
+          </button></div>}
+          @if (session.permissions.canDecline) { <details><summary>Decline request</summary><div class="stack decline-form">
+            <label class="field">Reason (optional)<input [(ngModel)]="declineReason" maxlength="500"></label>
+            <button mat-stroked-button (click)="decline()" [disabled]="action.busy()">Decline request</button></div></details> }
+          <details><summary>Signing help</summary><p class="muted">Select a field on the PDF or choose one from Your fields. Review and finish when your required fields are complete.</p></details>
+        </aside>
+      </div>
+    } @else {
+      <section class="sign-card panel stack"><h1>{{session.title}}</h1><zep-status [value]="session.recipient.status"/>
+        <p class="muted">Access to the PDF depends on the status of your signing invitation.</p>
+        <div><button mat-stroked-button (click)="open()" [disabled]="action.busy()">Check signing access</button></div></section>
+    }
+    <ng-template #reviewDialog>
+      <h2 mat-dialog-title>{{reviewed() ? 'Confirm electronic signature' : 'Confirm electronic approval'}}</h2>
+      <mat-dialog-content class="stack"><p><strong>{{session.title}}</strong><br>{{session.recipient.name}} · Revision {{session.revisionNumber}}</p>
+        @if(reviewed()){ <p>{{progress().completed}} of {{progress().total}} required editable fields completed.</p> }
+        <label class="check-panel"><input type="checkbox" [(ngModel)]="intention"> I intend to {{reviewed() ? 'sign' : 'approve'}} this issued agreement electronically.</label>
+        <zep-feedback [error]="action.error()" [loading]="action.busy()"/>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end"><button mat-button mat-dialog-close [disabled]="action.busy()">Continue reviewing document</button>
+        <button mat-flat-button (click)="submit(!reviewed())" [disabled]="action.busy() || !intention">
+          @if (action.busy()) { <span class="action-spinner" aria-hidden="true"></span><span>Submitting…</span> }
+          @else { {{reviewed() ? 'Submit signature' : 'Approve agreement'}} }
+        </button></mat-dialog-actions>
+    </ng-template>
+  } @else {
+    <section class="sign-card panel stack"><h1>Open a signing invitation</h1><p>Use the secure link sent to you for this agreement.</p>
+      @if (hasInvite && action.error()) { <div><button mat-stroked-button (click)="open()">Retry invitation</button></div> }</section>
+  }
+</main>

@@ -1,0 +1,264 @@
+@switch (page) {
+  @case ('developers') {
+    <section class="wrap secondary-page">
+      <h1>Developer guide</h1>
+      <p class="lead">Work with envelopes, recipients, fields and signing revisions through the authenticated Zep docx API.</p>
+      <div class="split developer-layout">
+        <div>
+          <h2>List envelopes</h2>
+          <p>Send a GET request to <code>/api/v1/envelopes</code> at your configured API origin. Use a workspace account access token in the Authorization header.</p>
+          <p>Set <code>first</code> to choose a page size. Pass <code>after</code> with the returned cursor to request the next page.</p>
+          <p>GraphQL is also available at <code>/graphql</code> for existing workspace operations.</p>
+          <a class="landing-link" routerLink="/" fragment="api-pricing">View proposed API pricing <zep-icon name="arrow"/></a>
+        </div>
+        <zep-api-example/>
+      </div>
+    </section>
+  }
+  @case ('accessibility') {
+    <section class="wrap secondary-page">
+      <h1>Using Zep docx</h1>
+      <p>Use Tab and Shift+Tab to navigate, Enter to activate links and buttons, and Escape to close dialogs.</p>
+      <p>Open Accessibility preferences in the footer or workspace sidebar to change text size, color theme, motion, contrast, and focus.</p>
+    </section>
+  }
+  @case ('missing') {
+    <section class="wrap secondary-page"><h1>Page not found</h1><a class="landing-link" routerLink="/">Return home <zep-icon name="arrow"/></a></section>
+  }
+  @default {
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1>Agreements made simple.</h1>
+          <p class="lead">Prepare, send and sign documents with a simpler, more affordable electronic signature platform.</p>
+          <div class="actions">
+            <a class="landing-button primary" [routerLink]="primaryRoute()">{{ primaryLabel() }} <zep-icon name="arrow"/></a>
+            <a class="landing-button secondary" routerLink="/" fragment="demo">View demo</a>
+          </div>
+          <p class="hero-note"><zep-icon name="check"/> 5 free envelopes every month on the proposed Free plan.</p>
+        </div>
+        <zep-agreement-demo/>
+      </div>
+    </section>
+
+    <section id="demo" class="wrap section" aria-labelledby="demo-heading">
+      <div class="section-heading"><h2 id="demo-heading">One workspace, from draft to signed.</h2><p>Explore each step with a sample agreement.</p></div>
+      <div class="walkthrough">
+        <div class="walkthrough-tabs">
+          <zep-landing-tabs appearance="segment" [tabs]="demoSteps" label="Product walkthrough" group="workflow" [active]="demo()" (activeChange)="demo.set($event)"/>
+        </div>
+        @for (step of demoSteps; track step.id; let index = $index) {
+          <div [id]="'workflow-panel-' + index" role="tabpanel" [attr.aria-labelledby]="'workflow-tab-' + index" [hidden]="demo() !== index">
+            @if (demo() === index) {
+              <div class="walkthrough-panel">
+                <div class="walkthrough-copy">
+                  <h3>{{ step.title }}</h3>
+                  <p>{{ step.text }}</p>
+                </div>
+                <zep-agreement-demo [mode]="step.id" [showUpload]="step.id === 'prepare'"/>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+
+    <section id="workflow" class="section stripe" aria-labelledby="workflow-heading">
+      <div class="wrap">
+        <div class="section-heading workflow-heading"><h2 id="workflow-heading">How it works</h2></div>
+        <div class="workflow-steps">
+          <div class="workflow-track" aria-hidden="true"><span class="workflow-pulse"></span></div>
+          <ol class="workflow-grid" role="list">
+            @for (step of workflow; track step.icon; let index = $index) {
+              <li>
+                <div [class]="'workflow-visual workflow-' + step.icon" aria-hidden="true">
+                  <div class="workflow-art">
+                    <div class="workflow-sheet">
+                      <zep-icon [name]="step.icon"/>
+                      <span class="workflow-lines"><i></i><i></i><i></i></span>
+                    </div>
+                    <span class="workflow-badge"><zep-icon [name]="step.badge"/></span>
+                  </div>
+                  <span class="workflow-number">{{ index + 1 }}</span>
+                </div>
+                <div class="workflow-copy"><h3>{{ step.title }}</h3><p>{{ step.description }}</p></div>
+              </li>
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="features" class="wrap section">
+      <div class="section-heading"><h2>Everything the agreement needs.</h2></div>
+      <div class="feature-grid agreement-features">
+        @for (item of features; track item.title) {
+          <article [id]="item.id"><zep-icon [name]="item.icon"/><div><h3>{{ item.title }}</h3><p>{{ item.description }}</p></div></article>
+        }
+      </div>
+    </section>
+
+    <section id="solutions" class="section stripe" aria-labelledby="solutions-heading">
+      <div class="wrap">
+        @for (item of industries; track item.id) { <span class="anchor" [id]="item.id"></span> }
+        <div class="section-heading"><h2 id="solutions-heading">For the way you work.</h2></div>
+        <zep-landing-tabs [scrollOnMobile]="true" [tabs]="industries" label="Industry solutions" group="industry" [active]="industry()" (activeChange)="industry.set($event)"/>
+        @for (item of industries; track item.id; let index = $index) {
+          <div [id]="'industry-panel-' + index" role="tabpanel" [attr.aria-labelledby]="'industry-tab-' + index" [hidden]="industry() !== index">
+            @if (industry() === index) {
+              <div class="split solutions-panel">
+                <div class="solutions-copy"><h3>{{ item.title }}</h3><p>{{ item.text }}</p>
+                  <ul class="checks">@for (use of item.uses; track use) { <li><zep-icon name="check"/>{{ use }}</li> }</ul>
+                </div>
+                <zep-agreement-demo [agreement]="item" [interactive]="false"/>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section id="security" class="wrap section security">
+      <div class="section-heading"><h2>Documents stay in the right hands.</h2></div>
+      <div class="feature-grid">
+        @for (item of security; track item.title) {
+          <article><zep-icon [name]="item.icon"/><div><h3>{{ item.title }}</h3><p>{{ item.description }}</p></div></article>
+        }
+      </div>
+    </section>
+
+    <section id="developers" class="section stripe">
+      <div class="wrap split developer-layout">
+        <div><h2>Bring electronic signatures into your application.</h2>
+          <p>Use the authenticated REST API to list and manage envelopes. Start with a read-only request using a workspace account access token.</p>
+          <a class="landing-link" routerLink="/developers">Read the developer guide <zep-icon name="arrow"/></a>
+          <p class="fine-print">Scoped API keys, customer webhooks, embedded signing and a dedicated sandbox are planned capabilities for the proposed developer plans.</p>
+        </div>
+        <zep-api-example/>
+      </div>
+    </section>
+
+    <section id="pricing" class="wrap section">
+      <span id="api-pricing" class="anchor"></span>
+      <div class="section-heading"><h2>Pricing that fits your workflow.</h2><p>Proposed plans and allowances in USD. Subscriptions and plan limits are not active yet.</p></div>
+      <div class="pricing-controls">
+        <zep-landing-tabs [tabs]="planTabs" label="Plan category" group="pricing" [active]="planView()" (activeChange)="planView.set($event)"/>
+        <div class="billing" role="group" aria-label="Billing period">
+          @for (option of billingOptions; track option.label) {
+            <button type="button" [attr.aria-pressed]="annual() === option.annual" (click)="annual.set(option.annual)">
+              {{ option.label }}
+              @if (option.annual) { <span class="billing-saving">Save 20%</span> }
+            </button>
+          }
+        </div>
+      </div>
+      @for (group of planGroups; track group.label; let index = $index) {
+        <div [id]="'pricing-panel-' + index" role="tabpanel" [attr.aria-labelledby]="'pricing-tab-' + index" [hidden]="planView() !== index">
+          <div class="pricing-grid" [class.api-grid]="group.plans.length === 3">
+            @for (plan of group.plans; track plan.name; let planIndex = $index) {
+              <article class="plan" [class.plan-featured]="plan.featured" [attr.aria-labelledby]="'plan-' + index + '-' + planIndex">
+                <h3 [id]="'plan-' + index + '-' + planIndex">{{ plan.name }}</h3>
+                <p>{{ plan.summary }}</p>
+                @if (plan.monthly === null) { <div class="price">Custom</div><small>Contract pricing</small> }
+                @else {
+                  <div class="price">${{ (annual() && plan.annual ? plan.annual / 12 : plan.monthly) | number:'1.0-2' }}<small> / month</small></div>
+                  <small>{{ annual() && plan.annual ? '$' + plan.annual + ' billed annually' : plan.monthly === 0 ? 'No subscription fee' : 'Billed monthly' }}</small>
+                }
+                <ul class="checks plan-features">
+                  @for (feature of group.features; track feature.label) {
+                    @let value = feature.values[planIndex];
+                    @if (feature.showOnCard && value !== false) {
+                      @if (value === true) {
+                        <li><zep-icon name="check" aria-hidden="true"/>{{ feature.label }}</li>
+                      } @else {
+                        <li class="plan-allowance"><span>{{ feature.label }}</span><strong [class.plan-infinity]="value === '∞'">{{ value }}</strong></li>
+                      }
+                    }
+                  }
+                </ul>
+              </article>
+            }
+          </div>
+          @if (group.note) { <p class="fine-print">{{ group.note }}</p> }
+        </div>
+      }
+    </section>
+
+    <section class="wrap section comparison" aria-labelledby="comparison-heading">
+      <div class="section-heading comparison-heading">
+        <h2 id="comparison-heading">Compare eSignature plans.</h2>
+        <p id="comparison-description">US list prices shown as monthly equivalents on annual billing. Plan allowances and included senders vary.</p>
+      </div>
+      <div class="table-region comparison-table" role="region" aria-label="Comparison of eSignature plans" tabindex="0">
+        <table aria-labelledby="comparison-heading" aria-describedby="comparison-description">
+          <thead>
+            <tr>
+              <th scope="col" class="comparison-label">Plan detail</th>
+              <th scope="col" class="comparison-zep">
+                <span class="comparison-brand"><img src="assets/brand.svg" alt="" width="26" height="26"> Zep docx</span>
+                <small>Proposed pricing</small>
+              </th>
+              <th scope="col">SignWell</th>
+              <th scope="col">Docusign</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of comparison; track row.label) {
+              <tr>
+                <th scope="row" class="comparison-label">{{ row.label }}</th>
+                <td class="comparison-zep">{{ row.zep }}</td>
+                <td>{{ row.signwell }}</td>
+                <td>{{ row.docusign }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="comparison-sources fine-print">
+        <span>Competitor prices checked December 15, 2026.</span>
+        @for (source of pricingSources; track source.url) { <a [href]="source.url">{{ source.label }}</a> }
+      </div>
+    </section>
+
+
+    <section id="questions" class="section faq-section" aria-labelledby="faq-heading">
+      <div class="wrap faq-content">
+        <h2 id="faq-heading">Frequently asked questions</h2>
+        <div class="faq-layout">
+          <div class="question-list">
+            @for (item of questions; track item.question; let first = $first) {
+              <details name="landing-faq" [open]="first">
+                <summary>
+                  <span>{{ item.question }}</span>
+                  <span class="faq-indicator" aria-hidden="true"></span>
+                </summary>
+                <p>{{ item.answer }}</p>
+              </details>
+            }
+          </div>
+          <aside class="faq-help" aria-labelledby="faq-help-heading">
+            <span class="faq-help-icon" aria-hidden="true"><zep-icon name="message"/></span>
+            <h3 id="faq-help-heading">Still have questions?</h3>
+            @if (supportEmail) {
+              <p>Email us for help with Zep docx.</p>
+              <a class="landing-button faq-help-link" [href]="'mailto:' + supportEmail">Email support <zep-icon name="arrow"/></a>
+            } @else {
+              <p>Explore the developer guide for API examples, authentication and envelope workflows.</p>
+              <a class="landing-button faq-help-link" routerLink="/developers">Read the developer guide <zep-icon name="arrow"/></a>
+            }
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap">
+        <h2>Your next agreement starts here.</h2>
+        <p>Spend less time managing documents and more time moving your business forward.</p>
+        <div class="actions"><a class="landing-button primary" [routerLink]="primaryRoute()">{{ primaryLabel() }} <zep-icon name="arrow"/></a><a class="landing-button secondary" routerLink="/" fragment="pricing">View pricing</a></div>
+      </div>
+    </section>
+  }
+}

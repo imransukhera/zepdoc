@@ -1,0 +1,45 @@
+@if (auth.user()) {
+<div class="workspace-frame" [class.user-workspace]="!admin" [class.compact]="compact() && !mobile()">
+  @if (!mobile() || drawer()) {
+    @if (mobile()) { <button type="button" class="workspace-shade" aria-label="Close navigation" tabindex="-1" (click)="closeDrawer()"></button> }
+    <aside id="workspace-nav" class="workspace-side" [class.mobile-drawer]="mobile()"
+      [attr.role]="mobile() ? 'dialog' : null" [attr.aria-modal]="mobile() ? 'true' : null" aria-label="Workspace navigation"
+      [cdkTrapFocus]="mobile()" [cdkTrapFocusAutoCapture]="mobile()" (keydown.escape)="mobile() && closeDrawer()">
+      <div class="workspace-brand"><zep-brand [destination]="home"/>
+        @if (mobile()) { <button cdkFocusInitial type="button" class="shell-control" aria-label="Close navigation" (click)="closeDrawer()"><zep-icon name="close"/></button> }
+      </div>
+      <nav [attr.aria-label]="admin ? 'Administration' : 'Workspace'">
+        <p class="nav-caption">{{ admin ? 'Administration' : 'Workspace' }}</p>
+        @for (link of links(); track link.path) {
+          <a class="nav-link" [routerLink]="link.path" routerLinkActive="current" [routerLinkActiveOptions]="{paths:link.exact ? 'exact' : 'subset',queryParams:'ignored',matrixParams:'ignored',fragment:'ignored'}"
+            ariaCurrentWhenActive="page" [attr.title]="compact() ? link.label : null" [attr.aria-label]="compact() ? link.label : null">
+            <zep-icon [name]="link.icon"/><span>{{ link.label }}</span></a>
+        }
+        <div class="nav-divider"></div>
+        <a class="nav-link" [routerLink]="settings" routerLinkActive="current" ariaCurrentWhenActive="page" [attr.title]="compact() ? 'Settings' : null">
+          <zep-icon name="settings"/><span>Settings</span></a>
+      </nav>
+      <div class="side-footer">
+        <button type="button" class="nav-link side-accessibility" aria-label="Accessibility" aria-haspopup="dialog" (click)="openAccessibility()" [attr.title]="compact() ? 'Accessibility' : null"><zep-icon name="accessibility"/><span>Accessibility</span></button>
+        <div class="side-account"><zep-account-avatar [user]="auth.user()" aria-hidden="true"/><div><strong>{{ auth.user()?.firstName }} {{ auth.user()?.lastName }}</strong><small>{{ admin ? 'Administrator' : 'Personal workspace' }}</small></div></div>
+      </div>
+    </aside>
+  }
+  <div class="workspace-body" [attr.inert]="mobile() && drawer() ? '' : null">
+    <header class="workspace-bar"><div class="header-part workspace-header-content">
+      <button #navTrigger type="button" class="shell-control" (click)="toggle()" aria-controls="workspace-nav"
+        [attr.aria-expanded]="mobile() ? drawer() : !compact()" [attr.aria-label]="mobile() ? 'Open navigation' : compact() ? 'Expand sidebar' : 'Collapse sidebar'"><zep-icon name="menu"/></button>
+      <nav aria-label="Breadcrumb" class="workspace-crumb"><a [routerLink]="home">{{ admin ? 'Admin' : 'Workspace' }}</a><span aria-hidden="true">/</span><span>{{ crumb() }}</span></nav>
+    </div><div class="header-part workspace-header-actions">
+      <zep-theme [compact]="!admin"/>
+      <button type="button" class="account-trigger" aria-label="Account menu" [matMenuTriggerFor]="accountMenu"><zep-account-avatar [user]="auth.user()" aria-hidden="true"/></button>
+      <mat-menu #accountMenu="matMenu"><div class="menu-identity"><zep-account-avatar [user]="auth.user()" aria-hidden="true"/><div><strong>{{ auth.user()?.firstName }} {{ auth.user()?.lastName }}</strong><small>{{ auth.user()?.email }}</small></div></div>
+        <a mat-menu-item [routerLink]="profile">Profile</a><a mat-menu-item [routerLink]="settings">Settings</a><button mat-menu-item (click)="logout()">Log out</button>
+      </mat-menu>
+    </div></header>
+    @if (!connectivity.online()) { <p class="notice workspace-offline" role="status">You are offline. Changes that require the server are paused.</p> }
+    <main id="main-content" class="workspace-content" tabindex="-1"><router-outlet/></main>
+  </div>
+</div>
+
+}

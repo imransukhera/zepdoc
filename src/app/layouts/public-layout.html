@@ -1,0 +1,90 @@
+<header class="marketing-header">
+  <div class="marketing-bar">
+    <zep-brand/>
+    <nav aria-label="Main navigation" class="marketing-links">
+      @for (group of navigation; track group.label) {
+        <button type="button" class="nav-disclosure" [matMenuTriggerFor]="sectionMenu">{{ group.label }} <span class="nav-chevron" aria-hidden="true"></span></button>
+        <mat-menu #sectionMenu="matMenu">
+          @for (link of group.links; track link.label) {
+            <a mat-menu-item [routerLink]="link.route ?? '/'" [fragment]="link.fragment">{{ link.label }}</a>
+          }
+        </mat-menu>
+      }
+      <a routerLink="/" fragment="pricing">Pricing</a>
+    </nav>
+    <div class="marketing-account">
+      <zep-theme [compact]="true"/>
+      @if (auth.user(); as user) {
+        <button type="button" mat-icon-button class="marketing-account-button" aria-label="Account menu" [matMenuTriggerFor]="profileMenu">
+          <zep-account-avatar [user]="user" aria-hidden="true"/>
+        </button>
+        <mat-menu #profileMenu="matMenu">
+          <div class="public-identity"><strong>{{ user.firstName }} {{ user.lastName }}</strong><small>{{ user.email }}</small></div>
+          <a mat-menu-item [routerLink]="home(user.role)"><zep-icon name="overview"/> Open workspace</a>
+          <a mat-menu-item [routerLink]="user.role === 'USER' ? '/settings/profile' : '/admin/profile'"><zep-icon name="person"/> Profile</a>
+          <button type="button" mat-menu-item (click)="logout()">Log out</button>
+        </mat-menu>
+      } @else if (!auth.initializing()) {
+        <span class="marketing-auth">
+          <a class="marketing-outline" routerLink="/login">Log in</a>
+          <a class="marketing-button" routerLink="/signup">Sign up</a>
+        </span>
+      }
+      @if (isHomePage()) {
+        <button #navTrigger type="button" class="mobile-trigger" aria-label="Open navigation" aria-haspopup="dialog"
+          aria-controls="marketing-mobile-nav" (click)="mobileNavigation.showModal()"><zep-icon name="menu"/></button>
+      }
+    </div>
+  </div>
+  <div class="scroll-progress" aria-hidden="true"><span [style.width.%]="scrollProgress()"></span></div>
+</header>
+
+<dialog #mobileNavigation id="marketing-mobile-nav" class="mobile-navigation" aria-label="Site navigation"
+  (close)="restoreNavigationFocus()" (click)="dismissBackdrop($event, mobileNavigation)">
+  <div class="drawer-surface">
+    <div class="drawer-head"><zep-brand/><button type="button" autofocus class="drawer-close" aria-label="Close navigation" (click)="mobileNavigation.close()"><zep-icon name="close"/></button></div>
+    <nav aria-label="Mobile navigation">
+      @for (group of navigation; track group.label) {
+        <details><summary><span>{{ group.label }}</span><span class="drawer-chevron" aria-hidden="true"></span></summary>
+          @for (link of group.links; track link.label) {
+            <a [routerLink]="link.route ?? '/'" [fragment]="link.fragment" (click)="mobileNavigation.close()">{{ link.label }}</a>
+          }
+        </details>
+      }
+    </nav>
+    <div class="drawer-account">
+      @if (auth.user(); as user) {
+        <a class="marketing-button" [routerLink]="home(user.role)" (click)="mobileNavigation.close()">Open workspace</a>
+      } @else if (!auth.initializing()) {
+        <a class="drawer-login" routerLink="/login" (click)="mobileNavigation.close()">Log in</a>
+        <a class="drawer-signup" routerLink="/signup" (click)="mobileNavigation.close()">Sign up</a>
+      }
+    </div>
+  </div>
+</dialog>
+
+<main id="main-content" tabindex="-1"><router-outlet/></main>
+
+<footer class="marketing-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <zep-brand/>
+      <p>Prepare documents, collect signatures and keep a record of every agreement.</p>
+    </div>
+    @for (group of footerGroups; track group.label) {
+      <nav [attr.aria-label]="group.label + ' links'">
+        <h2>{{ group.label }}</h2>
+        @for (link of group.links; track link.label) {
+          <a [routerLink]="link.route ?? '/'" [fragment]="link.fragment">{{ link.label }}</a>
+        }
+      </nav>
+    }
+  </div>
+  <div class="footer-bottom">
+    <span>&copy; {{ year }} Zep docx</span>
+    <div class="footer-preferences">
+      <button type="button" (click)="openAccessibility()"><zep-icon name="accessibility"/> Accessibility preferences</button>
+      <zep-theme/>
+    </div>
+  </div>
+</footer>

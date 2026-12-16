@@ -1,0 +1,115 @@
+<div class="wizard-shell">
+  <header class="wizard-top">
+    <span class="wizard-mark"><zep-icon name="template"/></span>
+    <div class="wizard-title">
+      <h1 id="template-wizard-title">{{ data() ? 'Set up template' : 'Create template' }}</h1>
+      <p>{{ data()?.template?.name || 'Create a reusable document for signing.' }}</p>
+    </div>
+    <button type="button" mat-icon-button aria-label="Close template setup" [disabled]="busy()" (click)="close()"><zep-icon name="close"/></button>
+  </header>
+
+  <zep-wizard-stepper class="wizard-progress" [steps]="steps" [compactSteps]="compactSteps" [step]="step()" label="Template setup steps"/>
+
+  <div class="wizard-body">
+    <div class="template-step-heading">
+      <h2>{{ step() === 1 ? 'Upload your source PDF' : steps[step()] }}</h2>
+      @if (data(); as draft) { <zep-status [value]="draft.template.status"/> }
+    </div>
+    @switch (step()) {
+      @case (0) {
+        <form id="template-details" class="form-dialog-grid template-fields" [formGroup]="form" (ngSubmit)="saveDetails()">
+          <label class="field"><span>Template name <span class="required-mark" aria-hidden="true">*</span></span>
+            <span class="field-with-icon"><zep-icon name="template"/><input formControlName="name" maxlength="255" placeholder="e.g. Internship agreement" required></span>
+          </label>
+          <label class="field"><span>Default email subject <span class="required-mark" aria-hidden="true">*</span></span>
+            <span class="field-with-icon"><zep-icon name="envelope"/><input formControlName="subject" maxlength="255" placeholder="e.g. Please review and sign" required></span>
+          </label>
+          <label class="field form-dialog-wide">Description<input formControlName="description" maxlength="10000" placeholder="Optional description"></label>
+          <label class="field form-dialog-wide">Default email message
+            <textarea formControlName="message" maxlength="10000" rows="3" placeholder="Optional note for recipients"></textarea>
+          </label>
+          <label class="field">Signing mode<select formControlName="signingMode"><option value="PARALLEL">Parallel</option><option value="SEQUENTIAL">Sequential</option></select></label>
+        </form>
+      }
+      @case (1) {
+        <input #pdf type="file" accept=".pdf,application/pdf" aria-label="PDF file" hidden [disabled]="busy()" (change)="select($event)">
+        @if (uploading()) {
+          <div class="template-file" role="status">
+            <span class="wizard-mark"><zep-icon name="document"/></span>
+            <div><strong>{{ fileName() }}</strong><small>Uploading {{ progress() }}%</small><progress [value]="progress()" max="100" aria-label="PDF upload progress"></progress></div>
+            <button type="button" mat-button (click)="cancelUpload()">Cancel upload</button>
+          </div>
+        } @else if (uploaded()?.originalFilename || data()?.document?.name; as name) {
+          <div class="template-file">
+            <span class="wizard-mark"><zep-icon name="document"/></span>
+            <div><strong>{{ name }}</strong><small>Verified PDF &middot; {{ uploaded()?.pageCount || data()?.document?.pageCount }} pages</small></div>
+            <button type="button" mat-button [disabled]="busy() || !!data()?.fields?.length" (click)="pdf.click()">Change file</button>
+          </div>
+          @if (data()?.fields?.length) { <p class="wizard-copy">Remove the placed fields before replacing this PDF.</p> }
+        } @else {
+          <div class="template-drop" (dragover)="$event.preventDefault()" (drop)="drop($event)">
+            <span class="wizard-mark"><zep-icon name="document"/></span>
+            <strong>Drop a PDF here or browse</strong>
+            <p class="wizard-copy">One PDF up to 50 MiB.</p>
+            <button type="button" mat-stroked-button [disabled]="busy()" (click)="pdf.click()">Browse files</button>
+          </div>
+        }
+      }
+      @case (2) {
+        @if (data()?.recipients?.length) {
+          <div class="placeholder-toolbar">
+            <p class="wizard-copy">{{ data()?.template?.signingMode === 'SEQUENTIAL' ? 'Set the roles and signing order for this template.' : 'Choose the roles for this template.' }}</p>
+            <button type="button" mat-stroked-button (click)="edit()" [disabled]="busy() || needsRefresh()"><zep-icon name="plus"/> Add placeholder</button>
+          </div>
+          <ul class="placeholder-list">
+            @for (person of data()?.recipients; track person.id) {
+              <li class="placeholder-row">
+                <div>
+                  <strong><span class="placeholder-dot" [style.background]="recipientColor(person.colorIndex)" aria-hidden="true"></span>{{ person.roleName }}</strong>
+                  <small>{{ roleLabel[person.role] }} &middot; {{ fieldCount(person) }} {{ fieldCount(person) === 1 ? 'field' : 'fields' }}</small>
+                  @if (person.defaultEmail) { <small>Default contact &middot; {{ person.defaultEmail }}</small> }
+                </div>
+                <div class="placeholder-actions">
+                  @if (data()?.template?.signingMode === 'SEQUENTIAL' && person.role !== 'CC') {
+                    <button mat-button type="button" [attr.aria-label]="'Move ' + person.roleName + ' up'" [disabled]="busy() || needsRefresh() || !canMove(person,-1)" (click)="move(person,-1)">&#8593;</button>
+                    <button mat-button type="button" [attr.aria-label]="'Move ' + person.roleName + ' down'" [disabled]="busy() || needsRefresh() || !canMove(person,1)" (click)="move(person,1)">&#8595;</button>
+                  }
+                  <button mat-button type="button" [attr.aria-label]="'Edit ' + person.roleName" [disabled]="busy() || needsRefresh()" (click)="edit(person)">Edit</button>
+                  <button mat-button type="button" [attr.aria-label]="'Remove ' + person.roleName" [disabled]="busy() || needsRefresh()" (click)="remove(person)">Remove</button>
+                </div>
+              </li>
+            }
+          </ul>
+          @if (!hasSigner()) { <p class="wizard-copy">Add at least one signer to prepare the document.</p> }
+        } @else {
+          <div class="template-drop placeholder-empty">
+            <span class="wizard-mark"><zep-icon name="people"/></span>
+            <strong>Add your recipient placeholders</strong>
+            <p class="wizard-copy">Use names like Employee, Manager, or Witness. You’ll assign people when you use the template.</p>
+            <button type="button" mat-flat-button (click)="edit()" [disabled]="busy() || needsRefresh()"><zep-icon name="plus"/> Add placeholder</button>
+          </div>
+        }
+      }
+    }
+    <zep-feedback [error]="action.error()"/>
+    @if (needsRefresh()) { <button type="button" mat-button [disabled]="busy()" (click)="reload()">Refresh template</button> }
+  </div>
+
+  <footer class="wizard-footer">
+    @switch (step()) {
+      @case (0) {
+        <button type="button" mat-stroked-button [disabled]="busy()" (click)="close()">{{ data() ? 'Close' : 'Cancel' }}</button>
+        <button type="submit" form="template-details" mat-flat-button [disabled]="busy() || needsRefresh() || form.invalid || !form.controls.name.value.trim() || !form.controls.subject.value.trim()" [attr.aria-busy]="action.busy()">Continue to PDF upload <zep-icon name="arrow"/></button>
+      }
+      @case (1) {
+        <button type="button" mat-stroked-button [disabled]="busy() || needsRefresh()" (click)="back(0)">Back to details</button>
+        <button type="button" mat-flat-button [disabled]="busy() || needsRefresh() || (!uploaded() && !data()?.document)" [attr.aria-busy]="action.busy()" (click)="savePdf()">Continue to placeholders <zep-icon name="arrow"/></button>
+      }
+      @case (2) {
+        <button type="button" mat-stroked-button [disabled]="busy() || needsRefresh()" (click)="back(1)">Back to PDF upload</button>
+        <button type="button" mat-flat-button [disabled]="busy() || needsRefresh() || !hasSigner() || !data()?.document" (click)="prepare()">Prepare document <zep-icon name="arrow"/></button>
+      }
+    }
+  </footer>
+</div>
+

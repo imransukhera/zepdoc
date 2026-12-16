@@ -1,0 +1,41 @@
+<header class="drawer-heading">
+  <span class="drawer-icon"><zep-icon name="accessibility"/></span>
+  <div><h2 id="accessibility-title">Accessibility preferences</h2><p>Adjust how Zep docx looks and behaves on this device.</p></div>
+  <button type="button" mat-icon-button mat-dialog-close aria-label="Close accessibility preferences"><zep-icon name="close"/></button>
+</header>
+<mat-dialog-content class="drawer-content">
+  <section class="drawer-section" aria-labelledby="text-size-heading">
+    <h3 id="text-size-heading"><zep-icon name="text"/> Text size</h3>
+    <div class="size-controls">
+      <button type="button" mat-stroked-button aria-label="Decrease text size" [disabled]="preferences.settings().textSize <= 100"
+        (click)="preferences.setSize(preferences.settings().textSize - 10)">−</button>
+      <output aria-live="polite">{{ preferences.settings().textSize }}%</output>
+      <button type="button" mat-stroked-button aria-label="Increase text size" [disabled]="preferences.settings().textSize >= 150"
+        (click)="preferences.setSize(preferences.settings().textSize + 10)">+</button>
+      <button type="button" mat-button (click)="preferences.setSize(100)" [disabled]="preferences.settings().textSize === 100">Reset size</button>
+    </div>
+  </section>
+  <section class="drawer-section" aria-labelledby="accessibility-theme-heading">
+    <h3 id="accessibility-theme-heading">Theme</h3>
+    <div class="appearance-controls">
+      @for (mode of modes; track mode.id) {
+        <button type="button" mat-stroked-button [class.selected]="theme.preference() === mode.id"
+          [attr.aria-pressed]="theme.preference() === mode.id" (click)="theme.set(mode.id)"><zep-icon [name]="mode.icon"/> {{ mode.label }}</button>
+      }
+    </div>
+  </section>
+  <ul class="preference-list">
+    @for (option of options; track option.key) {
+      <li>
+        <mat-slide-toggle fullWidth labelPosition="before" [checked]="preferences.settings()[option.key]" (change)="preferences.toggle(option.key)">
+          <span class="preference-label"><zep-icon [name]="icons[option.key]"/><span>{{ option.label }}<small>{{ option.description }}</small></span></span>
+        </mat-slide-toggle>
+      </li>
+    }
+  </ul>
+</mat-dialog-content>
+<mat-dialog-actions class="drawer-footer">
+  <button type="button" mat-button (click)="reset()"><zep-icon name="refresh"/> Reset all preferences</button>
+  <button type="button" mat-flat-button mat-dialog-close>Done</button>
+</mat-dialog-actions>
+

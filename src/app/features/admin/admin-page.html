@@ -1,0 +1,96 @@
+<div class="stack"><header class="page-heading"><div><h1>{{title}}</h1><p>Manage workspace accounts and review administrative activity.</p></div></header>
+  <zep-feedback [error]="access.error() || users.error() || user.error() || identities.error() || sessions.error() || activity.error() || summary.error()"
+    [loading]="users.loading() || user.loading() || identities.loading() || sessions.loading() || activity.loading()"/>
+  @if(section==='settings'){
+    <section class="panel stack"><h2>Appearance</h2><div><zep-theme/></div><label class="field">Time display
+      <select #zone [value]="timezone()" (change)="setZone(zone.value)"><option value="Asia/Karachi">Pakistan time</option><option value="UTC">UTC</option></select></label>
+      <a routerLink="/admin/profile">Open administrator profile</a></section>
+  }
+  @if(section==='overview'){
+    <div class="card-grid"><article class="panel"><p>Accounts</p><h2><zep-admin-count [value]="users.data()?.total"/></h2><a routerLink="/admin/users">Browse users</a></article>
+      <article class="panel"><h3>Sessions</h3><a routerLink="/admin/sessions">Browse sessions</a></article>
+      @if(access.data()?.canReadAudit){<article class="panel"><h3>Audit activity</h3><a routerLink="/admin/activity">Browse recorded events</a></article>}</div>
+  }
+  @if(section==='users'||section==='overview'){
+    <section class="panel stack"><h2>{{section==='overview' ? 'Recent accounts' : 'User directory'}}</h2>
+      @if(section==='users'){
+        <form class="field-grid" [formGroup]="filters"><label class="field">Search accounts<input type="search" formControlName="search" placeholder="Search name or email"></label>
+          <label class="field">Role<select formControlName="role"><option value="">All</option>@for(item of roles;track item){<option>{{item}}</option>}</select></label>
+          <label class="field">Account status<select formControlName="status"><option value="">All</option>@for(item of accountStatuses;track item){<option>{{item}}</option>}</select></label>
+          <label class="field">Verification<select formControlName="verification"><option value="">All</option>@for(item of verificationOptions;track item){<option>{{item}}</option>}</select></label>
+          <label class="field">Sort<select formControlName="sort">@for(item of userSorts;track item){<option>{{item}}</option>}</select></label>
+          <label class="field">Created from<input type="date" formControlName="from"></label><label class="field">Created through<input type="date" formControlName="to"></label></form>
+      }
+      @if(users.data();as data){
+        <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="title + ' table'"><table><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last login</th></tr></thead><tbody>
+          @for(item of data.items;track item.id){
+            <tr><td><a [routerLink]="['/admin/users',item.id]">{{item.firstName}} {{item.lastName}}</a></td><td>{{item.email}}</td><td>{{item.role}}</td>
+              <td><zep-status [value]="item.status"/></td><td>{{format(item.lastLoginAt) || '—'}}</td></tr>
+          }@empty{<tr><td colspan="5" class="table-empty">No matching accounts.</td></tr>}
+        </tbody></table></div>
+        @if(section==='users'){<nav class="flex flex-wrap gap-2 align-items-center" aria-label="Account pages">
+          <button mat-stroked-button (click)="move(-1)" [disabled]="data.page<=1 || users.loading()">Previous</button><span>Page {{data.page}} · {{data.total}} accounts</span>
+          <button mat-stroked-button (click)="move(1)" [disabled]="!data.hasNextPage || users.loading()">Next</button><button mat-button (click)="load()">Refresh</button></nav>}
+      }
+    </section>
+  }
+  @if(section==='user'){
+    <a routerLink="/admin/users">All users</a>
+    @if(user.data();as data){
+      <section class="panel stack"><h2>{{data.firstName}} {{data.lastName}}</h2><p>{{data.email}} · {{data.role}}</p>
+        <div><zep-status [value]="data.status"/></div><p>Last login {{format(data.lastLoginAt) || 'unavailable'}} · Active sessions {{data.activeSessionCount}}</p>
+        <p>Email verified {{format(data.emailVerifiedAt) || '—'}}</p>
+        <div class="flex flex-wrap gap-2"><a mat-stroked-button [routerLink]="['/admin/users',data.id,'sessions']">User sessions</a>
+          @if(access.data()?.canReadAudit){<a mat-stroked-button [routerLink]="['/admin/users',data.id,'activity']">User audit activity</a>}</div></section>
+    }
+    @if(identities.data();as data){<section class="panel stack"><h2>Sign-in identities</h2>
+      @for(item of data.items;track item.id){<p>{{item.provider}} · Linked {{format(item.linkedAt)}}</p>}@empty{<p>No identities listed.</p>}
+      <nav class="flex gap-2" aria-label="Identity pages"><button mat-button (click)="identityBy(-1)" [disabled]="data.page<=1 || identities.loading()">Previous</button>
+      <button mat-button (click)="identityBy(1)" [disabled]="!data.hasNextPage || identities.loading()">Next</button></nav></section>}
+  }
+  @if(section==='sessions'){
+    @if(userId){<a [routerLink]="['/admin/users',userId]">User details</a>}
+    <section class="panel stack">    <form class="field-grid" [formGroup]="filters"><label class="field">Search sessions<input type="search" formControlName="search" placeholder="Search user or session"></label>
+      <label class="field">Status<select formControlName="sessionStatus"><option value="">All sessions</option>@for(item of sessionStatuses;track item){<option>{{item}}</option>}</select></label></form>
+      @if(sessions.data();as data){
+        <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="title + ' table'"><table><thead><tr><th scope="col">Account</th><th scope="col">Browser</th><th scope="col">Status</th><th scope="col">Masked IP</th><th scope="col">Created</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>@for(item of data.items;track item.id){<tr><td>{{item.user.email}}</td><td>{{item.browser || '—'}}</td><td><zep-status [value]="item.status"/></td>
+            <td>{{item.maskedIp || '—'}}</td><td>{{format(item.createdAt)}}</td><td class="table-actions">
+              <zep-row-actions [menu]="actions" [record]="item.user.email"/>
+              <mat-menu #actions="matMenu"><button mat-menu-item type="button" (click)="sessionDetail(item)">Details</button></mat-menu>
+            </td></tr>}
+            @empty{<tr><td colspan="6" class="table-empty">No matching sessions.</td></tr>}</tbody></table></div>
+        <nav class="flex gap-2 flex-wrap" aria-label="Session pages"><button mat-stroked-button (click)="move(-1)" [disabled]="data.page<=1 || sessions.loading()">Previous</button>
+        <button mat-stroked-button (click)="move(1)" [disabled]="!data.hasNextPage || sessions.loading()">Next</button><button mat-button (click)="load()">Refresh</button></nav>
+      }
+    </section>
+  }
+  @if(section==='activity'){
+    @if(userId){<a [routerLink]="['/admin/users',userId]">User details</a>}
+    @if(summary.data();as totals){<div class="card-grid"><article class="panel"><p>Recorded events</p><h2><zep-admin-count [value]="totals.total"/></h2></article>
+      <article class="panel"><p>Successful sign-ins</p><h2><zep-admin-count [value]="totals.successfulLogins"/></h2></article><article class="panel"><p>Failed sign-ins</p><h2><zep-admin-count [value]="totals.failedLogins"/></h2></article></div>}
+    <section class="panel stack">
+      <form class="field-grid" [formGroup]="filters">
+        <label class="field">Category<select formControlName="category"><option value="">All categories</option>@for(item of categories;track item){<option>{{item}}</option>}</select></label>
+        <label class="field">Event type<input type="search" formControlName="eventType" placeholder="Filter event type"></label>
+        <label class="field">Outcome<select formControlName="outcome"><option value="">All outcomes</option><option>SUCCESS</option><option>FAILURE</option></select></label>
+        @if(userId){<label class="field">Relationship<select formControlName="relationship"><option value="">Actor or target</option><option>ACTOR</option><option>TARGET</option></select></label>}
+        <label class="field">From<input type="date" formControlName="from"></label><label class="field">Through<input type="date" formControlName="to"></label>
+      </form>
+      @if(activity.data();as data){
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Audit events"><table><thead><tr>
+            <th scope="col">Event</th><th scope="col">Category</th><th scope="col">Outcome</th><th scope="col">Recorded</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+            @for(item of data.items;track item.id){
+              <tr><td><strong>{{item.title}}</strong></td><td>{{item.category}}</td><td><zep-status [value]="item.outcome"/></td><td>{{format(item.createdAt)}}</td>
+                <td class="table-actions">
+                  <zep-row-actions [menu]="actions" [record]="item.title"/>
+                  <mat-menu #actions="matMenu"><button mat-menu-item type="button" (click)="auditDetail(item)">Details</button></mat-menu>
+                </td></tr>
+            }@empty{<tr><td class="table-empty" colspan="5">No matching events.</td></tr>}
+          </tbody></table></div>
+        <nav class="flex gap-2 flex-wrap" aria-label="Audit activity pages"><button mat-stroked-button (click)="auditBy(false)" [disabled]="cursor.index===1 || activity.loading()">Previous</button>
+        <button mat-stroked-button (click)="auditBy(true)" [disabled]="!data.pageInfo.hasNextPage || activity.loading()">Next</button><button mat-button (click)="load()">Refresh</button></nav>
+      }
+    </section>
+  }
+</div>

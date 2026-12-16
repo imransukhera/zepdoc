@@ -1,0 +1,6 @@
+.processing-summary { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; }
+.percentage-badge { display:grid; place-items:center; width:66px; height:66px; border-radius:50%; background:var(--accent); border:2px solid var(--primary); color:var(--primary); font-weight:600; }
+.processing-steps { display:flex; flex-wrap:wrap; gap:.5rem; padding:0; margin:0; list-style:none; }
+.processing-steps li { padding:.28rem .55rem; font-size:.8rem; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+.processing-steps li[aria-current] { color:var(--primary); background:var(--accent); }
+.processing-steps li.reached { color:var(--positive); background:var(--positive-bg); }

@@ -1,0 +1,52 @@
+<section class="panel stack finalization-card">
+  <header class="section-heading"><div class="record-cell"><span class="record-mark"><zep-icon name="document"/></span>
+    <div><h2>{{ ready() && completionToken() ? 'Your document is ready' : completionInfo()?.title || 'Finalized document' }}</h2>
+      @if (completionInfo(); as info) { <p>{{ready() ? info.title + ' · ' : ''}}Revision {{info.revisionNumber}}</p> }
+    </div></div>
+    @if(state.data();as data){<zep-status [value]="data.finalizationStatus"/>}
+  </header>
+  <zep-feedback [error]="state.error() || action.error()"/>
+  @if (state.loading() && !state.data()) { <zep-skeleton layout="summary" label="Loading finalization status" [rows]="2"/> }
+  @if (state.data(); as data) {
+    @if (data.finalizationStatus === 'PENDING' || data.finalizationStatus === 'PROCESSING') {
+      <div class="processing-summary">
+        @if (data.progressPercent != null) { <span class="percentage-badge">{{data.progressPercent}}%</span> }
+        <div><strong>{{ stageLabel(data.processingStage) }}</strong>
+          @if (data.processingMessage) { <p class="muted">{{data.processingMessage}}</p> }
+          @if (data.attemptCount) { <small class="muted">Attempt {{ data.attemptCount }} @if (data.updatedAt) { ? {{ data.updatedAt | date:'shortTime' }} }</small> }
+        </div>
+      </div>
+      <progress class="progress-track" max="100" [attr.value]="data.progressPercent" aria-label="Document generation progress"></progress>
+      @if (stageIndex(data.processingStage) >= 0) {
+        <ol class="processing-steps" aria-label="Finalization steps">
+          @for (step of stages;track step.id;let index=$index){
+            <li [class.reached]="index < stageIndex(data.processingStage)" [attr.aria-current]="index === stageIndex(data.processingStage) ? 'step' : null">{{step.label}}</li>
+          }
+        </ol>
+      }
+      <p class="muted">Processing continues in the background.</p>
+    } @else if (data.finalizationStatus === 'NOT_REQUIRED' && data.completedRecipientCount < data.requiredRecipientCount) {
+      <p>Waiting for required recipients to respond.</p>
+    } @else if (data.processingMessage) { <p>{{ data.processingMessage }}</p> }
+    <p class="muted">{{ data.completedRecipientCount }} of {{ data.requiredRecipientCount }} required recipients completed</p>
+    <div class="flex flex-wrap gap-2">
+      @if (data.signedDocumentAvailable) {
+        <button mat-stroked-button (click)="download('SIGNED_PDF',false)" [disabled]="action.busy()">View signed document</button>
+        <button mat-flat-button (click)="download('SIGNED_PDF')" [disabled]="action.busy()">Download signed PDF</button>
+      }
+      @if (data.auditCertificateAvailable && canDownloadAudit()) {
+        <button mat-stroked-button (click)="download('AUDIT_CERTIFICATE')" [disabled]="action.busy()">Download audit certificate</button>
+      }
+      @if (canRetry()) { <button mat-stroked-button (click)="retry()" [disabled]="action.busy()">Retry finalization</button> }
+      <button mat-button (click)="refresh.set(refresh()+1)" [disabled]="state.loading()">Check document status</button>
+    </div>
+  } @else if (state.error()) { <div><button mat-stroked-button (click)="refresh.set(refresh()+1)">Retry status check</button></div> }
+  @defer (when previewUrl()) {
+    @if(previewUrl(); as url) {
+      <section class="stack" aria-label="Signed document preview"><header class="section-heading"><h3>Signed PDF preview</h3>
+        <button mat-button (click)="previewUrl.set('')">Close preview</button></header>
+        <zep-pdf-viewer [url]="url" [page]="previewPage()" (pageChange)="previewPage.set($event)"/>
+      </section>
+    }
+  }
+</section>

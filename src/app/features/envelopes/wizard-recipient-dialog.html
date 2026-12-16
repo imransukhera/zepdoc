@@ -1,0 +1,88 @@
+<zep-form-dialog [title]="data.placeholder ? 'Assign ' + data.placeholder : editing ? 'Edit recipient' : 'Add recipient'"
+  description="Choose a saved contact or enter the recipient’s details."
+  [submitLabel]="data.placeholder ? 'Use recipient' : editing ? 'Save changes' : 'Add recipient'"
+  [disabled]="form.invalid || !form.controls.name.value.trim() || unavailable(form.controls.email.value)" (submitted)="save()">
+
+  <section class="saved-contacts" aria-labelledby="recipient-contacts-heading">
+    <div class="contacts-heading">
+      <span class="contacts-icon"><zep-icon name="people"/></span>
+      <h3 id="recipient-contacts-heading">Saved contacts</h3>
+    </div>
+    <label class="field-with-icon contact-search">
+      <span class="sr-only">Search contacts</span>
+      <zep-icon name="search"/>
+      <input type="search" [formControl]="search" maxlength="100" placeholder="Name, email, or company"
+        (keydown.enter)="$event.preventDefault()">
+    </label>
+    @if (contacts.data(); as page) {
+      @if (page.items.length) {
+        <ul class="contact-results" aria-label="Saved contacts">
+          @for (contact of page.items; track contact.id) {
+            <li>
+              <button type="button" class="contact-option" [attr.aria-pressed]="selected(contact)" [disabled]="unavailable(contact.email)"
+                (click)="useContact(contact); fullName.focus()">
+                <span class="contact-avatar" aria-hidden="true">{{ contact.firstName.charAt(0).toUpperCase() }}{{ contact.lastName?.charAt(0)?.toUpperCase() }}</span>
+                <span class="contact-copy">
+                  <strong>{{ contactName(contact) }}</strong>
+                  <small>{{ contact.email }}@if (contact.company) { &middot; {{ contact.company }} }</small>
+                </span>
+                @if (unavailable(contact.email)) { <small class="contact-status contact-unavailable">Assigned</small> }
+                @else { <zep-icon [name]="selected(contact) ? 'check' : 'plus'"/> }
+              </button>
+            </li>
+          }
+        </ul>
+        @if (page.pageInfo.hasNextPage && page.pageInfo.endCursor && !contacts.error()) {
+          <button type="button" mat-button class="load-contacts" [disabled]="contacts.loading()"
+            (click)="loadContacts(page.pageInfo.endCursor)">Load more contacts</button>
+        }
+      } @else {
+        <p class="contact-status" role="status">{{ search.value.trim() ? 'No contacts match your search.' : 'No saved contacts yet.' }}</p>
+      }
+    }
+    @if (searchPending() || contacts.loading()) {
+      <p class="contact-status" role="status">Loading contacts&hellip;</p>
+    } @else if (contacts.error()) {
+      <div class="contact-error">
+        <p role="alert">Couldn’t load contacts.</p>
+        <button type="button" mat-button (click)="retry()">Try again</button>
+      </div>
+    }
+  </section>
+
+  <div class="recipient-details-heading">
+    <h3>Recipient details</h3>
+      <button type="button" mat-button (click)="addSelf(); fullName.focus()"><zep-icon name="plus"/> Add myself</button>
+  </div>
+  <div class="form-dialog-grid recipient-fields" [formGroup]="form">
+    <label class="field"><span>Full name <span class="required-mark" aria-hidden="true">*</span></span>
+      <span class="field-with-icon"><zep-icon name="people"/>
+        <input #fullName formControlName="name" placeholder="Full name" autocomplete="name" maxlength="200" required cdkFocusInitial>
+      </span>
+    </label>
+    <label class="field"><span>Email <span class="required-mark" aria-hidden="true">*</span></span>
+      <span class="field-with-icon"><zep-icon name="envelope"/>
+        <input formControlName="email" type="email" placeholder="name@example.com" autocomplete="email" maxlength="254" required
+          [attr.aria-invalid]="(form.controls.email.touched && form.controls.email.invalid) || unavailable(form.controls.email.value) ? 'true' : null"
+          [attr.aria-describedby]="(form.controls.email.touched && form.controls.email.hasError('email')) || unavailable(form.controls.email.value) ? 'wizard-recipient-email-error' : null">
+      </span>
+      @if (unavailable(form.controls.email.value)) {
+        <span id="wizard-recipient-email-error" class="field-error">This email is already assigned to another placeholder.</span>
+      } @else if (form.controls.email.touched && form.controls.email.hasError('email')) {
+        <span id="wizard-recipient-email-error" class="field-error">Enter a valid email address.</span>
+      }
+    </label>
+    @if (!data.placeholder) {
+    <label class="field form-dialog-wide">
+      <span>Role <span class="required-mark" aria-hidden="true">*</span></span>
+      <span class="field-with-icon"><zep-icon name="settings"/>
+        <select formControlName="role" aria-describedby="wizard-recipient-role-help">
+          <option value="SIGNER">Signer</option><option value="APPROVER">Approver</option><option value="CC">Receives a copy</option>
+        </select>
+      </span>
+    </label>
+    <p id="wizard-recipient-role-help" class="role-help form-dialog-wide">{{ roleDescription[form.controls.role.value] }}</p>
+    }
+  </div>
+</zep-form-dialog>
+

@@ -1,0 +1,78 @@
+<div class="stack"><a routerLink="/templates">Templates</a>
+  <zep-feedback [error]="state.error() || action.error()"/>
+  @if (state.loading() && !state.data()) {
+    <zep-skeleton layout="heading" label="Loading template"/>
+    <zep-skeleton layout="form" label="Loading template settings" class="panel" [rows]="4"/>
+    <zep-skeleton layout="table" label="Loading recipient placeholders" [columns]="3"/>
+   }
+  @if(state.data(); as data) {
+    <header class="page-heading"><div><p class="eyebrow">Reusable template</p><h1>{{data.template.name}}</h1><zep-status [value]="data.template.status"/></div>
+      <div class="flex gap-2 flex-wrap">@if (data.template.status === 'DRAFT') { <button mat-flat-button type="button" (click)="continueSetup(data)" [disabled]="action.busy()">Continue setup</button> }<button mat-stroked-button (click)="duplicate()" [disabled]="action.busy()">Duplicate template</button>
+        <button mat-button (click)="remove()" [disabled]="action.busy()">Delete template</button></div></header>
+    <form class="panel stack" [formGroup]="form" (ngSubmit)="save(data.template)"><h2>Template settings</h2>
+      <div class="field-grid"><label class="field">Name<input formControlName="name" required></label><label class="field">Invitation subject<input formControlName="subject" required></label>
+        <label class="field">Status<select formControlName="status"><option>DRAFT</option><option>ACTIVE</option><option>ARCHIVED</option></select></label>
+        <label class="field">Signing mode<select formControlName="signingMode"><option>PARALLEL</option><option>SEQUENTIAL</option></select></label></div>
+      <label class="field">Description<textarea formControlName="description"></textarea></label><label class="field">Invitation message<textarea formControlName="message"></textarea></label>
+      <div><button mat-flat-button [disabled]="form.invalid || action.busy()">Save settings</button></div></form>
+    @if (data.template.status !== 'ARCHIVED') {
+      <section class="panel stack"><h2>Document and fields</h2>
+        @if(data.document;as pdf) { <p>{{pdf.name}} · {{pdf.pageCount}} pages · {{data.fields.length}} fields</p>
+          <div><button mat-button (click)="open(pdf.sourceAssetId)">Open source PDF</button>
+            <a mat-flat-button [routerLink]="['/templates',id,'prepare']">Prepare template fields</a></div>
+        } @else {
+          <zep-pdf-upload (verified)="asset.set($event)"/>
+          @if(asset();as verified) { <div><button mat-flat-button (click)="attach(verified)" [disabled]="action.busy()">Attach verified PDF</button></div> }
+        }
+      </section>
+      <section class="panel stack"><div class="section-heading"><h2>Recipient placeholders</h2><button type="button" mat-stroked-button (click)="edit()" [disabled]="action.busy()">Add placeholder</button></div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recipient placeholders"><table>
+          <thead><tr><th scope="col">Placeholder</th><th scope="col">Role</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+          @for(person of data.recipients;track person.id;let index=$index) {
+            <tr><td><strong>{{person.roleName}}</strong></td><td>{{person.role}}</td><td class="table-actions">
+              <zep-row-actions [menu]="actions" [record]="person.roleName" [disabled]="action.busy()"/>
+              <mat-menu #actions="matMenu">
+                <button mat-menu-item type="button" (click)="edit(person)">Edit placeholder</button>
+                <button mat-menu-item type="button" (click)="move(data,index,index-1)" [disabled]="index===0">Move up</button>
+                <button mat-menu-item type="button" (click)="move(data,index,index+1)" [disabled]="index===data.recipients.length-1">Move down</button>
+                <button mat-menu-item type="button" (click)="removeRecipient(person)">Remove placeholder</button>
+              </mat-menu>
+            </td></tr>
+          } @empty { <tr><td class="table-empty" colspan="3">No recipient placeholders.</td></tr> }
+          </tbody></table></div>
+
+      </section>
+      <section class="panel stack"><h2>Template readiness</h2><div><button mat-stroked-button (click)="validate()" [disabled]="action.busy()">Validate template</button></div>
+        @if(validation();as result){
+          <p>{{result.valid ? 'The template passed validation.' : 'Resolve the validation errors before use.'}}</p>
+          @for(issue of result.errors.concat(result.warnings);track $index){<p>{{issue.message}}</p>}
+        }
+      </section>
+      <form class="panel stack" [formGroup]="envelope" (ngSubmit)="reuse(data.template)"><h2>Create envelope from template</h2>
+        <label class="field">Envelope title<input formControlName="title" required></label>
+        <div class="template-assignments">@for (person of data.recipients; track person.id; let index = $index) {
+          @let selection = envelope.controls.assignments.at(index).getRawValue();
+          <section class="template-assignment" [attr.aria-label]="person.roleName">
+            <span class="template-assignment-icon"><zep-icon name="people"/></span>
+            <div>
+              <h3>{{ person.roleName }}</h3>
+              <p>{{ person.role === 'CC' ? 'Receives a copy ? Optional' : person.role === 'APPROVER' ? 'Approver' : 'Signer' }}</p>
+              @if (selection.name || selection.email) {
+                <strong>{{ selection.name }}</strong><small>{{ selection.email }}</small>
+                @if (duplicateEmail(selection.email)) { <small class="assignment-error">Choose a different email for this placeholder.</small> }
+              } @else { <small>No recipient selected</small> }
+            </div>
+            <div class="template-assignment-actions">
+              <button mat-stroked-button type="button" (click)="assignContact(person,index)" [disabled]="action.busy()" [attr.aria-label]="(selection.email ? 'Change contact for ' : 'Select contact for ') + person.roleName">
+                {{ selection.email ? 'Change contact' : 'Select contact' }}
+              </button>
+              @if (selection.name || selection.email) {
+                <button mat-icon-button type="button" (click)="clearContact(index)" [disabled]="action.busy()" [attr.aria-label]="'Clear contact for ' + person.roleName"><zep-icon name="close"/></button>
+              }
+            </div>
+          </section>
+        }</div><div><button mat-flat-button [disabled]="!canReuse(data) || action.busy()">Create independent envelope</button></div>
+      </form>
+    }
+  }
+</div>

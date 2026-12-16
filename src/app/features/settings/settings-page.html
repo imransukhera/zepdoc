@@ -1,0 +1,153 @@
+<div class="settings-shell stack">
+  <header class="settings-heading"><h1>{{ title }}</h1><p>{{ descriptions[section] }}</p></header>
+  @if (!admin) {
+    <nav workspacePills="settings" class="settings-nav" aria-label="Account settings">
+      @for (tab of tabs; track tab.path) {
+        <a [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{paths: tab.exact ? 'exact' : 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored'}">
+          <zep-icon [name]="tab.icon"/>{{ tab.label }}
+        </a>
+      }
+    </nav>
+  }
+  <zep-feedback [error]="profile.error() || sessions.error() || identities.error() || action.error()" [loading]="section !== 'profile' && action.busy()"/>
+  @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+  @switch (section) {
+    @case ('overview') {
+      <section class="panel stack" aria-labelledby="settings-appearance">
+        <div class="settings-section-heading">
+          <span class="settings-icon"><zep-icon name="settings"/></span>
+          <div><h2 id="settings-appearance">Appearance</h2><p>Choose how Zep docx looks in this browser.</p></div>
+        </div>
+        <label class="field appearance-field">Color theme
+          <select #appearance [value]="theme.preference()" (change)="theme.set($any(appearance.value))">
+            <option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option>
+          </select>
+        </label>
+      </section>
+      <div class="settings-overview-grid">
+        <a class="settings-link-card panel" routerLink="/settings/profile">
+          <span class="settings-icon"><zep-icon name="person"/></span>
+          <div><h2>Profile</h2><p>{{ account()?.email || 'Update your name and profile photo.' }}</p></div><zep-icon name="arrow"/>
+        </a>
+        <a class="settings-link-card panel" routerLink="/settings/security">
+          <span class="settings-icon"><zep-icon name="shield"/></span>
+          <div><h2>Account security</h2><p>Verify your email or change your password.</p></div><zep-icon name="arrow"/>
+        </a>
+        <a class="settings-link-card panel" routerLink="/settings/sessions">
+          <span class="settings-icon"><zep-icon name="sessions"/></span>
+          <div><h2>Sessions</h2><p>Review devices and end sessions you no longer use.</p></div><zep-icon name="arrow"/>
+        </a>
+        <a class="settings-link-card panel" routerLink="/settings/identities">
+          <span class="settings-icon"><zep-icon name="envelope"/></span>
+          <div><h2>Sign-in methods</h2><p>Review the providers linked to your account.</p></div><zep-icon name="arrow"/>
+        </a>
+      </div>
+    }
+    @case ('profile') {
+      @if (profile.loading() && !profile.data()) {
+        <div class="profile-grid">
+          <zep-skeleton layout="summary" label="Loading account summary" class="panel"/>
+          <zep-skeleton layout="form" label="Loading profile information" class="panel"/>
+        </div>
+      } @else if (profile.data(); as user) {
+        <div class="profile-grid">
+          <section class="panel profile-summary" aria-label="Account summary">
+            <zep-account-avatar class="settings-avatar" [user]="user" aria-hidden="true"/>
+            <div><h2>{{ user.firstName }} {{ user.lastName }}</h2><p>{{ user.email }}</p></div>
+            <dl class="profile-metadata">
+              <div><dt>Account status</dt><dd><zep-status [value]="user.status"/></dd></div>
+              <div><dt>Email verification</dt><dd>{{ user.emailVerifiedAt ? 'Verified' : 'Pending' }}</dd></div>
+              @if (user.createdAt) { <div><dt>Member since</dt><dd>{{ user.createdAt | date:'mediumDate' }}</dd></div> }
+            </dl>
+          </section>
+          <form class="panel profile-form stack" [formGroup]="profileForm" (ngSubmit)="updateProfile()">
+            <div class="settings-section-heading">
+              <span class="settings-icon"><zep-icon name="person"/></span>
+              <div><h2>Personal information</h2><p>Your name and photo appear in your workspace.</p></div>
+            </div>
+            <div class="profile-fields">
+              <label class="field">First name<span class="field-with-icon"><zep-icon name="person"/><input formControlName="firstName" autocomplete="given-name" maxlength="50" required></span></label>
+              <label class="field">Last name<span class="field-with-icon"><zep-icon name="person"/><input formControlName="lastName" autocomplete="family-name" maxlength="50"></span></label>
+            </div>
+            <label class="field">Profile photo URL<input type="url" formControlName="avatarUrl" placeholder="https://example.com/photo.jpg" aria-describedby="profile-photo-help">
+              <small id="profile-photo-help">Leave this blank to use your initials.</small>
+            </label>
+            <div class="profile-footer"><button type="submit" mat-flat-button [disabled]="profileForm.invalid || profileForm.pristine || action.busy()" [attr.aria-busy]="action.busy()">
+              {{ action.busy() ? 'Saving profile' : 'Save profile' }}
+            </button></div>
+          </form>
+        </div>
+      }
+    }
+    @case('security'){
+      <section class="panel stack"><h2>Email verification</h2>
+        @if (profile.loading() && !profile.data()) {
+          <zep-skeleton layout="summary" label="Loading email verification status" [rows]="1"/>
+        } @else if(profile.data()?.emailVerifiedAt) { <p>Verified {{profile.data()?.emailVerifiedAt | date:'mediumDate'}}</p> }
+        @else {
+          <div class="flex flex-wrap gap-2"><button mat-stroked-button (click)="requestEmail()" [disabled]="action.busy()">Send verification code</button>
+          <button mat-button (click)="resendEmail()" [disabled]="action.busy()">Send verification link</button></div>
+          @if(emailChallenge()){<label class="field">Email verification code<input [formControl]="verification" maxlength="6" inputmode="numeric"></label>
+            <div><button mat-flat-button (click)="verifyEmail()" [disabled]="action.busy()">Verify email</button></div>}
+        }</section>
+      <form class="panel stack" [formGroup]="password" (ngSubmit)="changePassword()"><h2>Change password</h2>
+        <label class="field">Current password<input type="password" autocomplete="current-password" formControlName="current"></label>
+        <div><button mat-stroked-button type="button" (click)="requestPassword()" [disabled]="action.busy()">Send change code</button></div>
+        @if(passwordChallenge()){
+          <label class="field">Verification code<input formControlName="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+          <label class="field">New password<input type="password" formControlName="next" autocomplete="new-password"></label>
+          <label class="field">Confirm new password<input type="password" formControlName="confirm" autocomplete="new-password"></label>
+          <div><button mat-flat-button [disabled]="action.busy()">Change password</button></div>
+        }
+        <a routerLink="/settings/security/recover">Recover password by email</a>
+      </form>
+    }
+    @case('recover'){
+      <form class="panel stack" [formGroup]="password" (ngSubmit)="resetReady() ? reset() : verifyRecovery()">
+        <p>Recovery email {{ account()?.email }}</p><div><button mat-stroked-button type="button" (click)="requestRecovery()" [disabled]="action.busy()">Send recovery code</button></div>
+        @if(resetReady()){
+          <label class="field">New password<input type="password" autocomplete="new-password" formControlName="next"></label>
+          <label class="field">Confirm new password<input type="password" autocomplete="new-password" formControlName="confirm"></label>
+          <div><button mat-flat-button [disabled]="action.busy()">Reset password</button></div>
+        }@else if(passwordChallenge()){
+          <label class="field">Recovery code<input formControlName="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+          <div><button mat-flat-button [disabled]="action.busy()">Verify recovery code</button></div>
+        }
+      </form>
+    }
+    @case('sessions'){
+      <section class="panel stack" [attr.aria-busy]="sessions.loading()">
+        @if (sessions.loading() && !sessions.data()) {
+          <zep-skeleton layout="table" label="Loading account sessions" [columns]="5"/>
+        } @else if(sessions.data();as items){
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Account sessions"><table>
+          <thead><tr><th scope="col">Client</th><th scope="col">IP address</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>@for(item of items;track item.id){
+            <tr><td>{{item.userAgent || 'Session'}}</td><td>{{item.ipAddress || 'Unavailable'}}</td><td>{{item.createdAt | date:'medium'}}</td><td>{{item.expiresAt | date:'medium'}}</td>
+              <td class="table-actions">
+                <zep-row-actions [menu]="actions" [record]="item.userAgent || 'session'" [disabled]="action.busy()"/>
+                <mat-menu #actions="matMenu"><button mat-menu-item type="button" (click)="revoke(item)">Revoke session</button></mat-menu>
+              </td></tr>
+          }@empty{<tr><td colspan="5" class="table-empty">No sessions listed.</td></tr>}</tbody>
+        </table></div>}
+      <div><button mat-button (click)="load()">Refresh</button></div></section>
+    }
+    @case('identities'){
+      <section class="panel stack" [attr.aria-busy]="identities.loading()">
+        @if (identities.loading() && !identities.data()) {
+          <zep-skeleton layout="table" label="Loading sign-in methods" [columns]="3"/>
+        } @else if(identities.data();as items){
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Sign-in methods"><table>
+          <thead><tr><th scope="col">Provider</th><th scope="col">Linked</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>@for(item of items;track item.id){
+            <tr><td><strong>{{item.provider}}</strong></td><td>{{item.createdAt | date:'mediumDate'}}</td>
+              <td class="table-actions">@if(item.provider !== 'LOCAL') {
+                <zep-row-actions [menu]="actions" [record]="item.provider" [disabled]="action.busy()"/>
+                <mat-menu #actions="matMenu"><button mat-menu-item type="button" (click)="unlink(item)">Unlink</button></mat-menu>
+              }</td></tr>
+          }@empty{<tr><td colspan="3" class="table-empty">No sign-in methods listed.</td></tr>}</tbody>
+        </table></div>}
+      <div><button mat-button (click)="load()">Refresh</button></div></section>
+    }
+  }
+</div>

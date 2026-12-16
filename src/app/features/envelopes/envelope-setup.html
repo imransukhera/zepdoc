@@ -1,0 +1,104 @@
+<div class="stack envelope-workspace">
+  <a class="envelope-back" [routerLink]="['/envelopes', id]"><span aria-hidden="true">&larr;</span> Envelope overview</a>
+  <header class="envelope-header">
+    <div class="envelope-heading-title">
+      <span class="envelope-icon"><zep-icon name="settings"/></span>
+      <div><div class="envelope-title-row"><h1>Set up document</h1>@if (state.data(); as item) { <zep-status [value]="item.status"/> }</div>
+        <p>{{ state.data()?.title || 'Manage the source PDF, invitation details, and recipients.' }}</p></div>
+    </div>
+    @if (state.data(); as item) {
+      @if (editable(item) && item.document && item.recipients.length) {
+        <a mat-flat-button [routerLink]="['/envelopes',id,'prepare']"><zep-icon name="pen"/> Prepare fields</a>
+      }
+    }
+  </header>
+  <zep-feedback [error]="state.error() || action.error()"/>
+  @if (state.loading() && !state.data()) {
+    <div class="envelope-columns">
+      <zep-skeleton layout="form" label="Loading invitation details" class="panel envelope-card" [rows]="4"/>
+      <zep-skeleton layout="summary" label="Loading source PDF details" class="panel envelope-card"/>
+    </div>
+    <zep-skeleton layout="table" label="Loading recipients"/>
+   }
+  @if (state.data(); as item) {
+    @if (editable(item)) {
+      <nav class="envelope-links" aria-label="Setup sections">
+        <a [routerLink]="[]" fragment="invitation"><zep-icon name="envelope"/> Invitation details</a>
+        <a [routerLink]="[]" fragment="source-pdf"><zep-icon name="document"/> Source PDF</a>
+        <a [routerLink]="[]" fragment="recipients"><zep-icon name="people"/> Recipients</a>
+      </nav>
+      <div class="envelope-columns">
+        <form id="invitation" class="panel stack envelope-card envelope-anchor" [formGroup]="details" (ngSubmit)="saveDetails(item)">
+          <div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="envelope"/></span>
+            <div><h2>Invitation details</h2><p>Set the title, email subject, and message for recipients.</p></div></div>
+          <div class="setup-fields">
+            <label class="field setup-wide">Envelope title<input formControlName="title" required></label>
+            <label class="field setup-wide">Subject<input formControlName="subject" required></label>
+            <label class="field setup-wide">Expires at<input type="datetime-local" formControlName="expiresAt"></label>
+            <label class="field setup-wide">Message<textarea rows="3" formControlName="message" placeholder="Optional message"></textarea></label>
+          </div>
+          <div><button mat-flat-button type="submit" [disabled]="details.invalid || action.busy()" [attr.aria-busy]="action.busy()">
+            {{ action.busy() ? 'Saving…' : 'Save details' }}
+          </button></div>
+        </form>
+        <div id="source-pdf" class="stack envelope-anchor doc-uploader-card">
+          @if (item.document; as pdf) {
+            <section class="panel stack envelope-card">
+              <div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="document"/></span>
+                <div><h2>Working PDF</h2><p>{{ pdf.sourceAsset.originalFilename }} &middot; {{ pdf.pageCount }} {{ pdf.pageCount === 1 ? 'page' : 'pages' }}</p></div></div>
+              <label class="field">Document name<input [formControl]="documentName"></label>
+              <div class="envelope-actions"><button type="button" mat-stroked-button (click)="renameDocument()" [disabled]="action.busy() || !documentName.value.trim()">Rename</button>
+                <button type="button" mat-button (click)="openPdf(pdf.sourceAssetId)" [disabled]="action.busy()"><zep-icon name="arrow"/> Open source PDF</button>
+                <button type="button" mat-button (click)="removeDocument()" [disabled]="action.busy()">Remove PDF</button></div>
+            </section>
+          }
+          <zep-pdf-upload [replacing]="!!item.document" (verified)="verified.set($event)"/>
+          @if (verified(); as asset) {
+            <div class="notice envelope-actions"><zep-icon name="check"/><span>{{ asset.originalFilename }} verified</span>
+              <button type="button" mat-flat-button [disabled]="action.busy()" (click)="attach(item,asset)" [attr.aria-busy]="action.busy()">
+                @if (action.busy()) { Processing… } @else { {{ item.document ? 'Replace working PDF' : 'Attach verified PDF' }} }
+              </button></div>
+          }
+        </div>
+      </div>
+      <section id="recipients" class="panel stack envelope-card envelope-anchor">
+        <header class="section-heading">
+          <div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="people"/></span>
+            <div><h2>Recipients</h2><p>{{ item.recipients.length }} {{ item.recipients.length === 1 ? 'person' : 'people' }} added to this envelope.</p></div></div>
+          <button mat-flat-button type="button" [disabled]="action.busy()" (click)="openRecipient(item)"><zep-icon name="plus"/> Add recipient</button>
+        </header>
+        <div class="signing-mode">
+          <label><zep-icon name="settings"/> Signing mode<select #mode [value]="item.signingMode" (change)="order(item,mode.value === 'SEQUENTIAL' ? 'SEQUENTIAL' : 'PARALLEL')" [disabled]="action.busy()">
+            <option value="SEQUENTIAL">Sequential</option><option value="PARALLEL">Parallel</option></select></label>
+          <p>{{ item.signingMode === 'SEQUENTIAL' ? 'Drag rows or use the row menu to change the signing order.' : 'Recipients can sign in any order.' }}</p>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recipients and signing order"><table>
+          <thead><tr><th scope="col">Recipient</th><th scope="col">Role</th><th scope="col">Order</th><th scope="col">Assigned fields</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody cdkDropList [cdkDropListData]="item.recipients" (cdkDropListDropped)="reorder(item,$event)">
+            @for (person of item.recipients; track person.id; let index = $index) {
+              <tr cdkDrag [cdkDragDisabled]="action.busy() || item.signingMode !== 'SEQUENTIAL'">
+                <td><div class="record-cell"><span class="recipient-dot" [style.background]="recipientColor(person.colorIndex)" aria-hidden="true"></span>
+                  <span><strong>{{ person.name }}</strong><small>{{ person.email }}</small></span></div></td>
+                <td><span class="recipient-role">{{ roleLabel[person.role] }}</span></td>
+                <td>{{ item.signingMode === 'SEQUENTIAL' ? person.signingOrder : 'Parallel' }}</td><td>{{ fieldCount(item,person.id) }}</td>
+                <td class="table-actions">
+                  @if (item.signingMode === 'SEQUENTIAL') { <span cdkDragHandle class="row-drag-handle" aria-hidden="true"><zep-icon name="grip"/></span> }
+                  <zep-row-actions [menu]="actions" [record]="person.name" [disabled]="action.busy()"/>
+                  <mat-menu #actions="matMenu">
+                    <button mat-menu-item type="button" (click)="openRecipient(item,person)">Edit recipient</button>
+                    @if (item.signingMode === 'SEQUENTIAL') {
+                      <button mat-menu-item type="button" (click)="move(item,index,index-1)" [disabled]="index === 0">Move up</button>
+                      <button mat-menu-item type="button" (click)="move(item,index,index+1)" [disabled]="index === item.recipients.length - 1">Move down</button>
+                    }
+                    <button mat-menu-item type="button" (click)="removeRecipient(person)">Remove recipient</button>
+                  </mat-menu>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="5" class="table-empty">No recipients yet.</td></tr> }
+          </tbody>
+        </table></div>
+      </section>
+    } @else { <p class="notice">Only draft envelopes can be edited.</p> }
+  }
+</div>
+

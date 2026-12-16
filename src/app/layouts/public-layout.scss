@@ -1,0 +1,161 @@
+:host {
+  --landing-bg:var(--bg);
+  --landing-bg-alt:var(--surface);
+  --landing-ink:var(--ink);
+  --landing-muted:var(--muted);
+  --landing-surface:var(--surface-muted);
+  --landing-line:var(--line);
+  --landing-button:var(--action-bg);
+  --landing-button-text:var(--action-ink);
+  --landing-content-width:var(--public-layout-width);
+  --landing-gutter:var(--public-layout-gutter);
+  display:block;
+  background:var(--landing-bg);
+  color:var(--landing-ink);
+  font-family:Geist,Inter,system-ui,sans-serif;
+}
+:host-context(.a11y-contrast) { --landing-muted:var(--landing-ink); --landing-line:var(--landing-muted); }
+.marketing-header {
+  position:sticky;
+  top:0;
+  z-index:12;
+  border-bottom:1px solid var(--landing-line);
+  background:var(--surface);
+}
+.scroll-progress { position:absolute; inset:auto 0 0; height:2px; pointer-events:none; background:transparent; }
+.scroll-progress span { display:block; height:100%; max-width:100%; background:var(--primary); transition:width 80ms linear; }
+@media (prefers-reduced-motion:reduce) {
+  .scroll-progress span { transition:none; }
+}
+.marketing-bar,.footer-grid,.footer-bottom { width:min(100%,var(--landing-content-width)); margin-inline:auto; padding-inline:var(--landing-gutter); }
+.marketing-bar { min-height:var(--public-header-height); display:flex; align-items:center; gap:clamp(14px,2vw,28px); }
+.marketing-bar > zep-brand { flex:none; }
+.marketing-bar zep-brand { display:flex; align-items:center; }
+.marketing-bar zep-brand .brand { min-height:40px; }
+.brand { display:inline-flex; align-items:center; gap:8px; text-decoration:none; white-space:nowrap; }
+.brand img { width:33px; height:33px; object-fit:contain; }
+.marketing-links,.marketing-account { display:flex; align-items:center; }
+.marketing-links { gap:clamp(2px,.45vw,8px); }
+.marketing-links a,.nav-disclosure {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:36px;
+  padding:5px 8px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--landing-muted);
+  font-size:.875rem;
+  font-weight:500;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.nav-chevron {
+  inline-size:5px;
+  block-size:5px;
+  margin-block-start:-2px;
+  border-inline-end:1px solid currentColor;
+  border-block-end:1px solid currentColor;
+  transform:rotate(45deg);
+}
+.marketing-links a:hover,.nav-disclosure:hover,.nav-disclosure[aria-expanded="true"] {
+  background:var(--landing-surface);
+  color:var(--landing-ink);
+}
+.marketing-outline,.marketing-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:34px;
+  padding:5px 11px;
+  border:1px solid transparent;
+  border-radius:6px;
+  font-size:.875rem;
+  font-weight:550;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.marketing-outline { border-color:var(--landing-line); background:var(--landing-bg); color:var(--landing-ink); }
+.marketing-outline:hover { background:var(--landing-surface); }
+.marketing-button { background:var(--landing-button); color:var(--landing-button-text); }
+.marketing-button:hover { opacity:.86; }
+.marketing-account { gap:8px; margin-inline-start:auto; }
+.marketing-auth { display:flex; align-items:center; gap:8px; }
+.marketing-account-button { display:grid !important; place-items:center; width:42px; height:42px; padding:0; }
+.public-identity { display:grid; gap:3px; padding:10px 14px; border-bottom:1px solid var(--line); }
+.public-identity small { color:var(--muted); overflow-wrap:anywhere; }
+.mobile-trigger,.drawer-close { width:40px; height:40px; display:grid; place-items:center; border:1px solid var(--landing-line); border-radius:7px; background:var(--landing-bg); color:var(--landing-ink); }
+.mobile-trigger { display:none; }
+.mobile-navigation {
+  position:fixed;
+  inset:0 0 0 auto;
+  margin:0;
+  padding:0;
+  height:100dvh;
+  max-height:100dvh;
+  width:min(355px,100%);
+  max-width:100%;
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:0;
+  border-inline-start:1px solid var(--landing-line);
+  background:var(--landing-bg);
+  color:var(--landing-ink);
+}
+.mobile-navigation::backdrop { background:color-mix(in srgb,var(--brand-slate) 60%,transparent); }
+.drawer-surface { height:100dvh; display:flex; flex-direction:column; padding:16px; box-sizing:border-box; }
+.drawer-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; padding:2px 2px 14px; border-bottom:1px solid var(--landing-line); }
+.drawer-head zep-brand { display:flex; align-items:center; min-width:0; }
+.drawer-head zep-brand .brand { min-height:40px; }
+.drawer-surface nav { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; padding-inline-end:3px; }
+.drawer-surface nav::-webkit-scrollbar { width:5px; }
+.drawer-surface nav::-webkit-scrollbar-thumb { border-radius:999px; background:var(--landing-line); }
+.drawer-surface nav::-webkit-scrollbar-track { background:transparent; }
+.drawer-surface nav :is(details,.drawer-main-link) { display:block; border-bottom:1px solid var(--landing-line); }
+.drawer-surface a { text-decoration:none; }
+.drawer-surface a:hover { text-decoration:none; }
+.drawer-surface summary,.drawer-main-link,.drawer-surface details a { min-height:44px; display:flex; align-items:center; padding:10px 12px; color:var(--landing-ink); font-size:.95rem; }
+.drawer-surface summary,.drawer-main-link { border-radius:7px; }
+.drawer-surface summary { justify-content:space-between; list-style:none; }
+.drawer-surface summary::-webkit-details-marker { display:none; }
+.drawer-chevron { width:7px; height:7px; flex:none; border-inline-end:1.5px solid currentColor; border-block-end:1.5px solid currentColor; transform:rotate(45deg); transition:transform 160ms ease; }
+details[open] .drawer-chevron { transform:rotate(225deg); }
+.drawer-surface summary:hover,.drawer-main-link:hover { background:var(--landing-surface); }
+.drawer-surface summary { cursor:pointer; font-weight:550; }
+.drawer-surface details a { display:flex; padding-inline-start:24px; text-decoration:none; color:var(--landing-muted); border-radius:7px; }
+.drawer-surface details a:hover { background:var(--landing-surface); text-decoration:none; }
+.drawer-account { margin-top:auto; display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:14px 0 2px; border-top:1px solid var(--landing-line); background:var(--landing-bg); }
+.drawer-account > :only-child { grid-column:1/-1; }
+.drawer-login,.drawer-signup { min-height:44px; display:flex; align-items:center; justify-content:center; border-radius:7px; font-size:.875rem; font-weight:550; text-decoration:none; }
+.drawer-login { border:1px solid var(--landing-line); background:var(--landing-bg); color:var(--landing-ink); }
+.drawer-signup { border:1px solid transparent; background:var(--landing-button); color:var(--landing-button-text); }
+.drawer-login:hover,.drawer-signup:hover { opacity:.86; }
+.footer-grid { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr)); gap:18px; padding-block:35px; }
+.marketing-footer { border-top:1px solid var(--landing-line); background:var(--landing-bg); }
+.footer-brand p { max-width:31ch; margin:10px 0 0; color:var(--landing-muted); font-size:.88rem; }
+.footer-grid nav { display:grid; align-content:start; justify-items:start; gap:8px; }
+.footer-grid h2 { margin:2px 0 4px; font-size:.9rem; font-weight:550; letter-spacing:0; }
+.footer-grid nav a,.footer-bottom { color:var(--landing-muted); font-size:.84rem; }
+.footer-grid nav a { text-decoration:none; }
+.footer-grid nav a:hover { text-decoration:underline; color:var(--landing-ink); }
+.footer-bottom,.footer-preferences { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.footer-bottom { justify-content:space-between; padding-block:12px; border-top:1px solid var(--landing-line); }
+.footer-preferences button { display:inline-flex; align-items:center; gap:5px; border:0; background:none; color:var(--landing-muted); padding:5px 0; }
+.footer-preferences button:hover { text-decoration:underline; }
+@media (max-width:900px) {
+  .marketing-links { display:none; }
+  .marketing-auth { display:none; }
+  .mobile-trigger { display:grid; }
+  .footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .footer-brand { grid-column:1/-1; }
+}
+@media (max-width:490px) {
+  .marketing-bar { gap:7px; }
+  .marketing-account { gap:5px; }
+  .marketing-bar zep-brand .brand { gap:6px; }
+  .marketing-bar zep-brand .brand img { width:30px; height:30px; }
+  .drawer-head { padding-inline:4px; }
+  .drawer-head zep-brand .brand img { width:31px; height:31px; }
+}
+

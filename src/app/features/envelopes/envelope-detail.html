@@ -1,0 +1,145 @@
+<div class="stack envelope-workspace">
+  <a class="envelope-back" routerLink="/envelopes"><span aria-hidden="true">&larr;</span> All envelopes</a>
+  <zep-feedback [error]="state.error() || action.error()"/>
+  @if (state.loading() && !state.data()) {
+    <zep-skeleton layout="heading" label="Loading envelope overview" class="envelope-header"/>
+    <div class="envelope-columns">
+      <zep-skeleton layout="summary" label="Loading source document" class="panel envelope-card" [rows]="4"/>
+      <zep-skeleton layout="summary" label="Loading workflow" class="panel envelope-card" [rows]="4"/>
+    </div>
+    <zep-skeleton layout="table" label="Loading recipients" [columns]="3"/>
+   }
+  @if (state.data(); as item) {
+    <header class="envelope-header">
+      <div class="envelope-heading-title"><span class="envelope-icon"><zep-icon name="envelope"/></span>
+        <div><div class="envelope-title-row"><h1>{{ item.title }}</h1><zep-status [value]="item.status"/></div><p>{{ item.subject }}</p></div>
+      </div>
+      <div class="envelope-actions">
+        @if (item.status === 'DRAFT') {
+          <button type="button" mat-stroked-button (click)="editDocument(item)" [disabled]="action.busy()"><zep-icon name="pen"/> Edit details</button>
+        }
+        @if (item.currentRevisionId && item.status === 'COMPLETED') {
+          <a mat-stroked-button [routerLink]="['/envelopes',id,'prepare']" [queryParams]="{view:'finalized'}"><zep-icon name="document"/> View finalized document</a>
+        } @else if (item.currentRevisionId && (active(item) || item.status === 'FINALIZING')) {
+          <a mat-stroked-button [routerLink]="['/envelopes',id,'prepare']" [queryParams]="{view:'preview'}"><zep-icon name="activity"/> View live signing</a>
+        }
+        @if (item.currentRevisionId) { <button type="button" mat-stroked-button disabled><zep-icon name="history"/> Revisions</button> }
+        @if (item.status === 'DRAFT') {
+          @if (item.document) { <a mat-flat-button [routerLink]="['/envelopes',id,'prepare']"><zep-icon name="pen"/> Prepare fields</a> }
+          @else { <a mat-flat-button [routerLink]="['/envelopes',id,'setup']"><zep-icon name="settings"/> Set up document</a> }
+        }
+      </div>
+    </header>
+    <nav class="envelope-links" aria-label="Envelope sections">
+      <a [routerLink]="[]" fragment="source-document"><zep-icon name="document"/> Source document</a>
+      <a [routerLink]="[]" fragment="working-recipients"><zep-icon name="people"/> Recipients</a>
+      @if (item.currentRevisionId) { <a [routerLink]="[]" fragment="signing-progress"><zep-icon name="activity"/> Signing progress</a> }
+      <a [routerLink]="[]" fragment="document-activity"><zep-icon name="history"/> Document activity</a>
+    </nav>
+    @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+    @if (item.currentRevisionId && item.workingConfigurationDiffersFromIssuedRevision) {
+      <p class="notice">The working configuration differs from the issued revision. Recipients use the issued revision.</p>
+    }
+    <div class="envelope-columns">
+      <section id="source-document" class="panel stack envelope-card envelope-anchor">
+        <div class="section-heading"><div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="document"/></span><h2>Source document</h2></div>@if (item.document?.sourceAsset?.verifiedAt) { <span class="status success">Verified PDF</span> }</div>
+        @if (item.document; as pdf) {
+          <p class="record-cell"><span class="record-mark"><zep-icon name="document"/></span><span><strong>{{ pdf.name }}</strong>
+            <small class="table-secondary">{{ pdf.sourceAsset.originalFilename }}</small></span></p>
+          <dl class="entity-facts">
+            <div><dt>Pages</dt><dd>{{ pdf.pageCount }}</dd></div><div><dt>File size</dt><dd>{{ fileSize(pdf.sourceAsset.sizeBytes) }}</dd></div>
+            <div><dt>MIME type</dt><dd>{{ pdf.sourceAsset.mimeType || '—' }}</dd></div><div><dt>Verified</dt><dd>{{ pdf.sourceAsset.verifiedAt | date:'mediumDate' }}</dd></div>
+          </dl>
+          @if (pdf.sourceAsset.checksum) { <details><summary>Checksum</summary><code class="break-word">{{ pdf.sourceAsset.checksum }}</code></details> }
+          <div class="flex flex-wrap gap-2"><button mat-stroked-button (click)="source(pdf.sourceAssetId)" [disabled]="action.busy()">Open source PDF</button>
+            @if (item.status === 'DRAFT') { <a mat-button [routerLink]="['/envelopes',id,'setup']">Manage PDF</a> }</div>
+        } @else if (item.status === 'DRAFT') { <p class="muted">Upload and verify a PDF to begin placing fields.</p><div><a mat-stroked-button [routerLink]="['/envelopes',id,'setup']">Upload PDF</a></div> }
+      </section>
+      <section class="panel stack envelope-card"><div class="section-heading"><div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="settings"/></span><h2>Workflow</h2></div><button mat-icon-button type="button" aria-label="Refresh workflow" (click)="load()" [disabled]="state.loading()"><zep-icon name="refresh"/></button></div>
+        <dl class="entity-facts">
+          <div><dt>Signing mode</dt><dd>{{ item.signingMode === 'SEQUENTIAL' ? 'Sequential' : 'Parallel' }}</dd></div>
+          <div><dt>Working version</dt><dd>{{ item.configurationVersion }}</dd></div><div><dt>Issued revision</dt><dd>{{ revision.data()?.revisionNumber || '—' }}</dd></div>
+          <div><dt>Created</dt><dd>{{ (item.createdAt | date:'mediumDate') || '—' }}</dd></div>
+          <div><dt>Issued</dt><dd>{{ (item.sentAt | date:'mediumDate') || '—' }}</dd></div>
+          <div><dt>Expires</dt><dd>{{ (item.expiresAt | date:'mediumDate') || '—' }}</dd></div>
+        </dl>
+        @if (item.message) { <p class="muted">{{ item.message }}</p> }
+      </section>
+    </div>
+    <section id="working-recipients" class="panel stack envelope-card envelope-anchor">
+      <div class="section-heading">
+        <div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="people"/></span><div><h2>Working recipients</h2><p>People and field assignments in the editable configuration.</p></div></div>
+        @if (item.status === 'DRAFT') {
+          <a mat-stroked-button [routerLink]="['/envelopes',id,'setup']" fragment="recipients"><zep-icon name="people"/> Manage recipients</a>
+        } @else {
+          <button type="button" mat-stroked-button disabled><zep-icon name="people"/> Manage recipients</button>
+        }
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Working recipients"><table>
+        <thead><tr><th scope="col">Recipient</th><th scope="col">Role</th><th scope="col">Order</th><th scope="col">Assigned fields</th></tr></thead>
+        <tbody>@for (person of item.recipients; track person.id) {
+          <tr><td><div class="record-cell"><span class="recipient-dot" [style.background]="recipientColor(person.colorIndex)" aria-hidden="true"></span>
+            <div><strong>{{person.name}}</strong><small>{{person.email}}</small></div></div></td><td><span class="recipient-role">{{ roleLabel[person.role] }}</span></td>
+            <td>{{item.signingMode === 'SEQUENTIAL' ? person.signingOrder : 'Parallel'}}</td><td>{{fieldCounts()[person.id] || 0}}</td></tr>
+        } @empty { <tr><td class="table-empty" colspan="4">No recipients have been added.</td></tr> }</tbody>
+      </table></div>
+    </section>
+    <section class="panel stack envelope-card"><div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="shield"/></span><div><h2>Review and issue</h2><p>Validate the working configuration before sending a signing request.</p></div></div>
+      <div class="flex flex-wrap gap-2">
+        <button mat-stroked-button (click)="validate()" [disabled]="action.busy()">Validate working configuration</button>
+        <button mat-button (click)="saveAsTemplate()" [disabled]="action.busy()">Save as template</button>
+        @if (item.status === 'DRAFT') { <button mat-button (click)="remove()" [disabled]="action.busy()">Delete draft</button> }
+      </div>
+      @if (active(item)) { <label class="field reason-field">Void reason<input [formControl]="reason" maxlength="500"></label> }
+      @if (validation(); as result) {
+        <p class="notice" role="status">{{ result.valid ? 'The working configuration passed validation.' : 'Resolve these issues before issuing the document.' }}</p>
+        @for (issue of result.errors.concat(result.warnings); track $index) {
+          <p class="validation-line">{{ issue.message }} @if (issue.recipientId) { <small>{{ recipientName(issue.recipientId) }}</small> }</p>
+        }
+      }
+      <div class="flex flex-wrap gap-2">
+        @if (validation(); as result) {
+          @if (item.status === 'DRAFT') {
+            <button mat-flat-button (click)="issue(result,issueReview)" [disabled]="!result.valid || action.busy()">Send invitations</button>
+            <ng-template #issueReview>
+              <h2 mat-dialog-title>Review signing invitations</h2>
+              <mat-dialog-content class="stack"><div><strong>{{item.title}}</strong><p>{{item.subject}}</p></div>
+                @if(item.message){<p>{{item.message}}</p>}
+                <p>{{item.signingMode === 'SEQUENTIAL' ? 'Sequential signing' : 'Parallel signing'}}</p>
+                <ul>@for(person of item.recipients;track person.id){<li>{{person.name}} · {{person.role}} · {{person.email}}</li>}</ul>
+              </mat-dialog-content>
+              <mat-dialog-actions align="end"><button mat-button mat-dialog-close>Continue reviewing</button>
+                <button mat-flat-button [mat-dialog-close]="true">Send invitations</button></mat-dialog-actions>
+            </ng-template>
+          }
+        }
+        @if (active(item)) { <button mat-button (click)="voidEnvelope(item)" [disabled]="action.busy()">Void active revision</button> }
+      </div>
+    </section>
+    @if (item.currentRevisionId; as revisionId) {
+      <section id="signing-progress" class="panel stack envelope-card envelope-anchor"><div class="section-heading"><div class="envelope-section-title"><span class="envelope-icon"><zep-icon name="activity"/></span><div><h2>Signing progress</h2><p>Email acceptance and signing activity are tracked separately.</p></div></div>
+        <button mat-stroked-button (click)="loadRevision(revisionId)" [disabled]="revision.loading()">Refresh progress</button></div>
+        <zep-feedback [error]="revision.error()"/>
+        @if (revision.loading() && !revision.data()) { <zep-skeleton layout="list" label="Loading signing progress"/> }
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Issued signing progress"><table>
+          <thead><tr><th scope="col">Recipient</th><th scope="col">Signing status</th><th scope="col">Invitation email</th><th scope="col">Link activity</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>@for (person of revision.data()?.recipients ?? []; track person.id) {
+            <tr><td><strong>{{person.name}}</strong><small>{{person.email}} · {{person.role}}</small></td>
+              <td><zep-status [value]="person.status"/></td><td>{{ invitationLabel(person.invitationEmailStatus) }}
+                @if (person.invitationEmailAcceptedAt) { <small>{{person.invitationEmailAcceptedAt | date:'medium'}}</small> }
+                @if (person.invitationEmailRetryAt) { <small>Retry {{person.invitationEmailRetryAt | date:'medium'}}</small> }</td>
+              <td>@if(person.invitedAt){<small>Issued {{person.invitedAt | date:'medium'}}</small>}
+                @if(person.viewedAt){<small>Opened {{person.viewedAt | date:'medium'}}</small>}
+                @if(!person.invitedAt && !person.viewedAt){<span class="muted">—</span>}</td>
+              <td class="table-actions">@if (canResend(item,person)) {
+                <zep-row-actions [menu]="actions" [record]="person.name" [disabled]="action.busy()"/>
+                <mat-menu #actions="matMenu"><button mat-menu-item type="button" (click)="resend(person.recipientId)">Resend invitation</button></mat-menu>
+              }</td></tr>
+          } @empty { <tr><td colspan="5" class="table-empty">No issued recipients available.</td></tr> }</tbody>
+        </table></div>
+      </section>
+      <zep-finalization [envelopeId]="id" [revisionId]="revisionId"/>
+    }
+    <zep-envelope-activity id="document-activity" class="envelope-anchor" [envelopeId]="id"/>
+  } @else if (state.error()) { <div><button mat-stroked-button (click)="load()">Retry</button></div> }
+</div>

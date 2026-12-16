@@ -1,0 +1,73 @@
+:host { display: block; min-width: 0; }
+.envelope-workspace { width: 100%; gap: 16px; min-width: 0; }
+.envelope-back { display: inline-flex; align-items: center; gap: 7px; justify-self: start; color: var(--muted); font-size: .86rem; text-decoration: none; }
+.envelope-back:hover { color: var(--primary); text-decoration: underline; }
+.envelope-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px clamp(16px,2vw,24px);
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(14px,2vw,22px);
+  background: color-mix(in srgb,var(--surface) 78%,var(--surface-muted));
+}
+.envelope-heading-title, .envelope-section-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.envelope-heading-title > div, .envelope-section-title > div { min-width: 0; }
+.envelope-heading-title h1 { margin: 0; font-size: clamp(1.55rem,3vw,2.35rem); overflow-wrap: anywhere; }
+.envelope-heading-title h1 + p, .envelope-section-title p { color: var(--muted); margin: 4px 0 0; font-size: .84rem; overflow-wrap: anywhere; }
+.envelope-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.envelope-heading-title .envelope-title-row + p { color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+.envelope-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex: none;
+  background: var(--accent);
+  color: var(--primary);
+  font-size: 1.05rem;
+}
+.envelope-heading-title > .envelope-icon { width: 40px; height: 40px; font-size: 1.05rem; }
+.envelope-section-title h2, .envelope-section-title h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.018em; }
+.envelope-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--workspace-card-gap, 12px); align-items: start; }
+.envelope-card { min-width: 0; }
+.envelope-card .field { margin: 0; font-size: .85rem; }
+.envelope-card .field :is(input,textarea,select) { width: 100%; border-radius: 11px; }
+.envelope-card textarea { resize: vertical; }
+.envelope-card .entity-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.envelope-card .entity-facts > div { padding: 8px 12px; border-radius: var(--workspace-inner-radius, 8px); background: var(--surface-muted); min-width: 0; }
+.envelope-card .entity-facts dd { font-size: .85rem; }
+.envelope-actions, .envelope-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.envelope-links a { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: .82rem; text-decoration: none; }
+.envelope-links a:hover { border-color: var(--primary); color: var(--primary); }
+.envelope-anchor { scroll-margin-top: calc(var(--header) + 14px); }
+.setup-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.setup-wide { grid-column: 1 / -1; }
+.signing-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-muted); }
+.signing-mode label { display: flex; align-items: center; gap: 9px; font-size: .84rem; }
+.signing-mode p { margin: 0; color: var(--muted); font-size: .79rem; }
+.recipient-role { display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px; border-radius: 99px; background: var(--surface-muted); color: var(--ink); font-weight: 500; font-size: .75rem; white-space: nowrap; }
+.doc-uploader-card { min-width: 0; }
+@media (max-width: 820px) {
+  .envelope-columns { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 480px) {
+  .envelope-heading-title { align-items: start; }
+  .envelope-heading-title > .envelope-icon { width: 37px; height: 37px; }
+  .setup-fields { grid-template-columns: minmax(0,1fr); }
+  .envelope-header { align-items: flex-start; }
+  .envelope-card .entity-facts { grid-template-columns: minmax(0,1fr); }
+  .envelope-actions,
+  .envelope-links {
+    width: 100%;
+  }
+  .envelope-actions :is(button,a),
+  .envelope-links a {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+

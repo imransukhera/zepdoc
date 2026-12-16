@@ -1,0 +1,59 @@
+<div class="stack">
+  <header class="page-heading"><div><h1>{{ title }}</h1><p>Prepare agreements, track signing, and find completed documents.</p></div>
+    <button mat-flat-button type="button" (click)="create()"><zep-icon name="plus"/> New document</button></header>
+  <nav workspacePills class="segmented-nav" aria-label="Document status views">
+    @for (option of views; track option.id) {
+      <button type="button" [attr.aria-pressed]="view() === option.id" (click)="choose(option.id)">{{ option.label }}</button>
+    }
+  </nav>
+  <section class="panel stack" aria-label="Document directory">
+    <form class="field-grid" [formGroup]="filters">
+      <label class="field">Search documents<input type="search" formControlName="search" placeholder="Search by title"></label>
+      <label class="field">Status<select formControlName="status"><option value="">All statuses</option>
+        @for (status of statuses; track status) { <option [value]="status">{{ status.split('_').join(' ') }}</option> }</select></label>
+      <label class="field">Sort<select formControlName="sort"><option value="NEWEST">Newest first</option><option value="OLDEST">Oldest first</option></select></label>
+      <label class="field">Created from<input type="date" formControlName="from"></label>
+      <label class="field">Created through<input type="date" formControlName="through"></label>
+    </form>
+    <zep-feedback [error]="state.error() || action.error()"/>
+    @if (state.loading() && !state.data()) { <zep-skeleton layout="table" label="Loading documents"/> }
+    @if (state.data(); as data) {
+      <ng-template #record let-row>
+        <td><div class="record-cell"><span class="record-mark"><zep-icon name="document"/></span><div>
+          <a [routerLink]="['/envelopes',row.id]">{{ row.title }}</a><small>{{ recipients(row) }}</small></div></div></td>
+        <td><zep-status [value]="row.status"/></td><td>{{ row.createdAt | date:'mediumDate' }}</td>
+        <td class="table-actions"><zep-row-actions [menu]="actions" [record]="row.title"/>
+          <mat-menu #actions="matMenu"><a mat-menu-item [routerLink]="['/envelopes',row.id]">Open document</a>
+            @if (row.status === 'DRAFT') { <button mat-menu-item (click)="remove(row)" [disabled]="action.busy()">Delete draft</button> }
+          </mat-menu></td>
+      </ng-template>
+      <ng-template #columns><tr><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></ng-template>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Documents table" [attr.aria-busy]="state.loading()">
+        @if (primeEnabled) {
+          <p-table [value]="data.items" dataKey="id">
+            <ng-template #header><ng-container [ngTemplateOutlet]="columns"/></ng-template>
+            <ng-template #body let-row><tr><ng-container [ngTemplateOutlet]="record" [ngTemplateOutletContext]="{$implicit:row}"/></tr></ng-template>
+            <ng-template #emptymessage><tr><td colspan="4" class="table-empty">No documents match these filters.</td></tr></ng-template>
+          </p-table>
+        } @else {
+          <table><thead><ng-container [ngTemplateOutlet]="columns"/></thead><tbody>
+            @for (row of data.items; track row.id) {
+              <tr><ng-container [ngTemplateOutlet]="record" [ngTemplateOutletContext]="{$implicit:row}"/></tr>
+            } @empty { <tr><td colspan="4" class="table-empty">No documents match these filters.</td></tr> }
+          </tbody></table>
+        }
+      </div>
+      <footer class="table-footer">
+        <div class="pagination-summary" aria-live="polite">
+          <label>Rows per page<select [value]="pageSize()" (change)="pageSize.set(+$any($event.target).value); cursor.reset(); load()"><option [value]="10">10</option><option [value]="20">20</option><option [value]="50">50</option><option [value]="100">100</option></select></label>
+          <span>{{ state.loading() ? 'Loading…' : data.items.length ? 'Showing ' + (((cursor.index - 1) * pageSize()) + 1) + '–' + (((cursor.index - 1) * pageSize()) + data.items.length) + (data.totalCount === null ? '' : ' of ' + data.totalCount) + ' entries' : 'No entries' }}</span>
+        </div>
+        <nav class="pagination-nav" aria-label="Document pages">
+          <button mat-stroked-button (click)="page(false)" [disabled]="cursor.index === 1 || state.loading()">Previous</button>
+          <span>Page {{ cursor.index }}</span><button mat-stroked-button (click)="page(true)" [disabled]="!data.pageInfo.hasNextPage || state.loading()">Next</button>
+          <button mat-button (click)="load()" [disabled]="state.loading()">Refresh</button>
+        </nav>
+      </footer>
+    } @else if (state.error()) { <div><button mat-stroked-button (click)="load()">Retry</button></div> }
+  </section>
+</div>

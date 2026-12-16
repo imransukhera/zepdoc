@@ -1,0 +1,73 @@
+<div class="dashboard stack">
+  <header class="dashboard-hero"><div><p class="eyebrow">Workspace overview</p><h1>Welcome{{user()?.firstName ? ', ' + user()?.firstName : ''}}</h1>
+      <p>See what needs a signature, what’s finalizing, and what’s ready to download.</p></div>
+    <div class="dashboard-actions"><button type="button" mat-stroked-button (click)="createTemplate()"><zep-icon name="template"/> Create template</button>
+      <button type="button" mat-flat-button (click)="createDocument()"><zep-icon name="plus"/> New document</button></div></header>
+  <section class="stack" aria-label="Envelope activity" [attr.aria-busy]="overview.loading()">
+    <header class="section-heading"><div><h2>Envelope activity</h2><p>By envelope creation date · UTC</p></div>
+      <label class="period-picker"><span class="sr-only">Activity date range</span><select #range [value]="period()" (change)="choose(+range.value)">
+        <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+      </select></label></header>
+    <zep-feedback [error]="overview.error()"/>
+    @if (overview.loading() && !overview.data()) {
+      <zep-skeleton layout="metrics" label="Loading envelope metrics" [rows]="4"/>
+      <div class="dashboard-columns">
+        <zep-skeleton class="panel" layout="chart" label="Loading envelope activity chart" [rows]="5"/>
+        <zep-skeleton class="panel" layout="summary" label="Loading envelope status breakdown" [rows]="5"/>
+      </div>
+    }
+    @if (overview.data(); as data) {
+      <div class="dashboard-metrics">
+        <a class="panel metric metric-total" routerLink="/envelopes"><span class="record-mark"><zep-icon name="template"/></span><zep-icon class="metric-jump" name="arrow-up" aria-hidden="true"/>
+          <span>Total envelopes</span><strong>{{data.total}}</strong><small>Created in this period</small></a>
+        <a class="panel metric metric-drafts" routerLink="/envelopes" [queryParams]="{view:'drafts'}"><span class="record-mark"><zep-icon name="document"/></span><zep-icon class="metric-jump" name="arrow-up" aria-hidden="true"/>
+          <span>Drafts</span><strong>{{count(data,'DRAFT')}}</strong><small>Ready to prepare</small></a>
+        <a class="panel metric amber" routerLink="/envelopes" [queryParams]="{view:'awaiting'}"><span class="record-mark"><zep-icon name="envelope"/></span><zep-icon class="metric-jump" name="arrow-up" aria-hidden="true"/>
+          <span>Awaiting signatures</span><strong>{{count(data,'SENT')+count(data,'IN_PROGRESS')}}</strong><small>Sent or in progress</small></a>
+        <a class="panel metric green" routerLink="/envelopes" [queryParams]="{view:'completed'}"><span class="record-mark"><zep-icon name="activity"/></span><zep-icon class="metric-jump" name="arrow-up" aria-hidden="true"/>
+          <span>Completed</span><strong>{{data.completed}}</strong><small>Completed agreements</small></a>
+      </div>
+      <div class="dashboard-columns">
+        <section class="panel stack"><header class="section-heading"><div><h2>Created, sent and completed</h2><p>Counts are grouped by envelope creation date.</p></div></header>
+          <zep-dashboard-chart [days]="data.days"/></section>
+        <section class="panel stack"><header class="section-heading"><div><h2>Current status</h2><p>For envelopes created during this period</p></div></header>
+          <ul class="status-bars">@for(row of statusRows;track row.status){
+            <li><span>{{row.label}}</span><progress max="100" [value]="data.total ? count(data,row.status)/data.total*100 : 0" [attr.aria-label]="row.label"></progress>
+              <strong>{{count(data,row.status)}}</strong></li> }</ul></section>
+      </div>
+    } @else if (overview.error()) { <div><button mat-stroked-button (click)="choose(period())">Retry</button></div> }
+  </section>
+  <div class="dashboard-columns">
+    <section class="stack"><header class="section-heading"><h2>Recent envelopes</h2><a class="view-all" routerLink="/envelopes">View all <zep-icon name="arrow"/></a></header>
+      <zep-feedback [error]="recent.error()"/>
+      @if (recent.loading() && !recent.data()) {
+        <zep-skeleton layout="table" label="Loading recent envelopes" [columns]="5"/>
+      }
+      @if (recent.data(); as page) {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Recent envelopes"><table>
+          <thead><tr><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Created</th><th scope="col" class="table-actions"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>@for(item of page.items;track item.id){
+            <tr><td><div class="record-cell"><span class="record-mark"><zep-icon name="document"/></span><div><a [routerLink]="['/envelopes',item.id]">{{item.title}}</a><small>{{names(item)}}</small></div></div></td>
+              <td><zep-status [value]="item.status"/></td><td class="dashboard-owner">{{user()?.firstName}} {{user()?.lastName}}</td><td>{{item.createdAt | date:'mediumDate'}}</td>
+              <td class="table-actions"><zep-row-actions [menu]="recentAction" [record]="item.title"/>
+                <mat-menu #recentAction="matMenu"><a mat-menu-item [routerLink]="['/envelopes',item.id]">Open document</a>
+                  @if(item.status==='DRAFT'){<a mat-menu-item [routerLink]="['/envelopes',item.id,'setup']">Set up document</a>}</mat-menu></td></tr>
+          }@empty{<tr><td colspan="5" class="table-empty">No envelopes yet.</td></tr>}</tbody>
+        </table></div>
+      }
+    </section>
+    <section class="stack"><header class="section-heading"><h2>Templates @if(overview.data();as data){<small class="muted">· {{data.templateCount}}</small>}</h2>
+      <a class="view-all" routerLink="/templates">View all <zep-icon name="arrow"/></a></header>
+      <zep-feedback [error]="templates.error()"/>
+      @if (templates.loading() && !templates.data()) {
+        <zep-skeleton class="panel" layout="list" label="Loading recent templates"/>
+      }
+      @if(templates.data();as page){
+        <div class="template-links">@for(item of page.items;track item.id){
+          <a class="panel" [routerLink]="['/templates',item.id]"><span class="record-mark"><zep-icon name="template"/></span>
+            <strong>{{item.name}}</strong><zep-icon name="arrow"/></a>
+        }@empty{<p class="panel muted">No templates yet.</p>}</div>
+      }
+    </section>
+  </div>
+</div>
