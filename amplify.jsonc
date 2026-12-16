@@ -1,0 +1,15 @@
+{
+  "name": "zepdoc",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist/zep-docx/browser"
+  },
+  // Angular uses path-based routing: serve index.html for client routes
+  // such as /dashboard or /sign/:token so page refreshes don't return 404.
+  "spa_fallback": "/index.html",
+  "env": {
+    "preview": {},
+    "production": {}
+  }
+}
