@@ -44,5 +44,6 @@ export class AccessibilityPreferences {
   setSize(size: number) { this.current.update(settings => ({ ...settings, textSize: clampSize(size) })); }
   toggle(key: OptionKey) { this.current.update(settings => ({ ...settings, [key]: !settings[key] })); }
   reset() { this.current.set(defaults); }
+  
 }
 

@@ -6,4 +6,5 @@ window.ZEP_CONFIG = {
   oauthOrigin: 'https://zep-docx-api.vercel.app',
   supportEmail: '',
   primeUiLicense: ''
+  
 };
