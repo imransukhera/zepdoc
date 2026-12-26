@@ -1,7 +1,9 @@
-import { expect, test, BrowserContext } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test } from './isolated-browser';
 
 const backend = 'http://localhost:7000';
-const storage = 'http://localhost:4200/test-storage';
+const frontend = new URL(process.env['ZEP_TEST_BASE_URL'] ?? 'http://localhost:4200').origin;
+const storage = frontend + '/test-storage';
 const createdAt = '2026-12-14T08:00:00Z';
 const envelopeId = '40000000-0000-4000-8000-000000000001';
 const recipientId = '40000000-0000-4000-8000-000000000002';
@@ -32,11 +34,28 @@ type Call = { operationName: string; variables?: Record<string,unknown> };
 type Answer = Record<string,unknown> | undefined;
 async function mock(context: BrowserContext, answer: (call:Call, headers: Record<string,string>) => Answer | Promise<Answer>) {
   const calls: Call[]=[];
+  await context.route('**/assets/runtime-config.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.ZEP_CONFIG = { apiOrigin: ${JSON.stringify(backend)} };`,
+  }));
   await context.route(backend+'/**',async route=>{
     const request=route.request();
-    const headers={'access-control-allow-origin':'http://localhost:4200','access-control-allow-credentials':'true',
-      'access-control-allow-headers':'authorization,content-type,idempotency-key','access-control-allow-methods':'POST,OPTIONS'};
+    const headers={'access-control-allow-origin':frontend,'access-control-allow-credentials':'true',
+      'access-control-allow-headers':'authorization,content-type,idempotency-key','access-control-allow-methods':'GET,POST,OPTIONS'};
     if(request.method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/auth/social/providers') return route.fulfill({ headers, json: { providers: [] } });
+    if (path === '/api/auth/refresh' || path === '/api/auth/login' || path === '/api/auth/logout') {
+      expect(request.method()).toBe('POST');
+      expect(request.headers()['content-type']).toContain('application/json');
+      const operationName = path === '/api/auth/refresh' ? 'RefreshToken' : path === '/api/auth/login' ? 'SignIn' : 'Logout';
+      const call = { operationName, variables: { input: request.postDataJSON() } };
+      calls.push(call);
+      const data = await answer(call, await request.allHeaders());
+      if (operationName === 'Logout' && data?.['logout']) return route.fulfill({ status: 204, headers });
+      if (data) return route.fulfill({ headers, json: data });
+      return route.fulfill({ status: 401, headers, json: { message: 'Sign in to continue.', error: { code: 'UNAUTHENTICATED' } } });
+    }
     if(request.url()!==backend+'/graphql'){await route.abort();return;}
     const call=request.postDataJSON() as Call;
     calls.push(call);
@@ -70,7 +89,7 @@ test('creator logs in, attaches a verified PDF, assigns a signer, places a field
   const calls=await mock(context,(call,headers)=>{
     switch(call.operationName){
       case 'RefreshToken':return undefined;
-      case 'SignIn':return {signIn:{emailVerified:true,session:{accessToken:'creator-token',user:profile}}};
+      case 'SignIn':return {accessToken:'creator-token',user:profile};
       case 'WorkspaceRole':expect(headers.authorization).toBe('Bearer creator-token');return {workspaceRole:'USER'};
       case 'MyContacts': {
         const {search,first,after} = call.variables ?? {};
@@ -126,7 +145,7 @@ test('creator logs in, attaches a verified PDF, assigns a signer, places a field
     throw new Error('Unexpected creator operation '+call.operationName);
   });
   await page.goto('/login');
-  await page.getByLabel('Email address').fill(profile.email);
+  await page.getByLabel('Email', { exact: true }).fill(profile.email);
   await page.getByLabel('Password',{exact:true}).fill('test-password');
   await page.getByRole('button',{name:'Log in',exact:true}).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -311,7 +330,7 @@ test('envelope overview opens live signing while active and finalized documents 
   let status = 'DRAFT';
   const calls = await mock(context, call => {
     switch (call.operationName) {
-      case 'RefreshToken': return {refreshToken:{accessToken:'creator-token',user:profile}};
+      case 'RefreshToken': return { accessToken: 'creator-token', user: profile };
       case 'WorkspaceRole': return {workspaceRole:'USER'};
       case 'EnvelopeDetail': return {envelope:{
         id:envelopeId,title:'Sample agreement',subject:'Please sign',status,signingMode:'PARALLEL',
@@ -407,7 +426,7 @@ test('creates a reusable template from the wizard, places a field, and saves the
   const calls = await mock(context,(call,headers) => {
     switch(call.operationName) {
       case 'RefreshToken': return undefined;
-      case 'SignIn': return {signIn:{emailVerified:true,session:{accessToken:'creator-token',user:profile}}};
+      case 'SignIn': return {accessToken:'creator-token',user:profile};
       case 'WorkspaceRole': return {workspaceRole:'USER'};
       case 'MyTemplates': return {myTemplates:{items:template.status==='ACTIVE'?[template]:[],pageInfo:{hasNextPage:false,endCursor:null}}};
       case 'MyContacts': return {myContacts:{items:contacts,pageInfo:{hasNextPage:false,endCursor:null}}};
@@ -452,7 +471,7 @@ test('creates a reusable template from the wizard, places a field, and saves the
 
   await page.setViewportSize({width:390,height:660});
   await page.goto('/login');
-  await page.getByLabel('Email address').fill(profile.email);
+  await page.getByLabel('Email', { exact: true }).fill(profile.email);
   await page.getByLabel('Password',{exact:true}).fill('test-password');
   await page.getByRole('button',{name:'Log in',exact:true}).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -603,7 +622,7 @@ test('recipient consent, adoption, review, submit and published PDF download use
 test('a super administrator can open user audit activity and a safe event detail dialog',async({page,context})=>{
   await mock(context,call=>{
     switch(call.operationName){
-      case 'RefreshToken':return {refreshToken:{accessToken:'admin-token',user:{...profile,role:'SUPER_ADMIN'}}};
+      case 'RefreshToken':return { accessToken: 'admin-token', user: {...profile,role:'SUPER_ADMIN'} };
       case 'WorkspaceRole':return {workspaceRole:'SUPER_ADMIN'};
       case 'AdminAccess':return {adminAccess:{userId:'admin',role:'SUPER_ADMIN',canReadAudit:true}};
       case 'AdminUserActivitySummary':return {adminUserActivitySummary:{total:1234,successfulLogins:1,failedLogins:0}};
@@ -671,7 +690,7 @@ test('public homepage and accessibility preferences fit mobile and persist acros
 test('an ADMIN cannot open the restricted global or per-user audit routes', async ({page,context})=>{
   const calls=await mock(context,call=>{
     switch(call.operationName){
-      case 'RefreshToken':return {refreshToken:{accessToken:'admin-token',user:{...profile,role:'ADMIN'}}};
+      case 'RefreshToken':return { accessToken: 'admin-token', user: {...profile,role:'ADMIN'} };
       case 'WorkspaceRole':return {workspaceRole:'ADMIN'};
       case 'AdminAccess':return {adminAccess:{userId:'admin',role:'ADMIN',canReadAudit:false}};
       case 'AdminUsers':return {adminUsers:{items:[],total:0,page:1,pageSize:5,hasNextPage:false}};
@@ -689,7 +708,7 @@ test('an ADMIN cannot open the restricted global or per-user audit routes', asyn
 test('dashboard renders live-shaped metrics, chart, templates and responsive workspace navigation',async({page,context})=>{
   const requests=await mock(context,call=>{
     switch(call.operationName){
-      case 'RefreshToken':return {refreshToken:{accessToken:'creator-token',user:profile}};
+      case 'RefreshToken':return { accessToken: 'creator-token', user: profile };
       case 'WorkspaceRole':return {workspaceRole:'USER'};
       case 'MyEnvelopeDashboard':return {myEnvelopeDashboard:{total:12,issued:8,completed:5,templateCount:1,
         statuses:[{status:'DRAFT',count:4},{status:'SENT',count:3},{status:'COMPLETED',count:5}],
@@ -771,7 +790,7 @@ test('auth forms stay aligned on mobile and expose password visibility accessibl
   await page.setViewportSize({width:390,height:844});
   await page.goto('/login');
   await expect(page.getByRole('heading',{name:'Log in'})).toBeVisible();
-  await page.getByLabel('Email address').fill('sam@example.test');
+  await page.getByLabel('Email', { exact: true }).fill('sam@example.test');
   const password=page.getByLabel('Password',{exact:true});
   await password.fill('example-password');
   await page.getByRole('button',{name:'Show password'}).click();
@@ -803,7 +822,7 @@ test('signed-in visitors skip account entry routes and can edit their profile an
   let signOut = false;
   await mock(context,call=>{
     switch(call.operationName) {
-      case 'RefreshToken': return signOut ? undefined : {refreshToken:{accessToken:'creator-token',user:account}};
+      case 'RefreshToken': return signOut ? undefined : { accessToken: 'creator-token', user: account };
       case 'WorkspaceRole': return {workspaceRole:'USER'};
       case 'MyEnvelopeDashboard': return {myEnvelopeDashboard:{total:0,issued:0,completed:0,templateCount:0,statuses:[],days:[]}};
       case 'MyEnvelopes': return {myEnvelopes:{items:[],pageInfo:{hasNextPage:false,endCursor:null},totalCount:0}};
@@ -857,7 +876,7 @@ test('a role lookup failure does not expose account entry pages to a restored se
   let unavailable = true;
   await mock(context,call=>{
     switch(call.operationName) {
-      case 'RefreshToken': return {refreshToken:{accessToken:'creator-token',user:profile}};
+      case 'RefreshToken': return { accessToken: 'creator-token', user: profile };
       case 'WorkspaceRole':
         return unavailable ? {errors:[{message:'Service unavailable',extensions:{code:'INTERNAL_SERVER_ERROR',statusCode:503}}]} : {workspaceRole:'USER'};
       case 'Me': return {me:{...profile,createdAt}};
@@ -874,13 +893,13 @@ test('a role lookup failure does not expose account entry pages to a restored se
 });
 
 test('signed-in homepage and workspace share the profile picture and show the envelope setup drawer', async ({page,context})=>{
-  const avatarUrl = 'http://localhost:4200/assets/brand.svg';
+  const avatarUrl = frontend + '/assets/brand.svg';
   const user = {...profile,avatarUrl};
   const envelope = {id:envelopeId,title:'Sample agreement',subject:'Please sign',message:null,expiresAt:null,signingMode:'PARALLEL',
     configurationVersion:1,structuralVersion:1,status:'DRAFT',currentRevisionId:null,document:null,recipients:[recipient]};
   await mock(context,call=>{
     switch(call.operationName) {
-      case 'RefreshToken': return {refreshToken:{accessToken:'creator-token',user}};
+      case 'RefreshToken': return {accessToken:'creator-token',user};
       case 'WorkspaceRole': return {workspaceRole:'USER'};
       case 'EnvelopeDetail':return {envelope};
       case 'MyEnvelopeDashboard':return {myEnvelopeDashboard:{total:0,issued:0,completed:0,templateCount:0,statuses:[],days:[]}};
@@ -940,7 +959,7 @@ test('workspace loading placeholders match the page and follow theme and motion 
   const account = Promise.withResolvers<void>();
   await mock(context, async call => {
     switch (call.operationName) {
-      case 'RefreshToken': return { refreshToken: { accessToken: 'creator-token', user: profile } };
+      case 'RefreshToken': return { accessToken: 'creator-token', user: profile };
       case 'WorkspaceRole': return { workspaceRole: 'USER' };
       case 'MyEnvelopes': {
         await documents.promise;

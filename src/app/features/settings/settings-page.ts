@@ -2,7 +2,7 @@ import { RowActions } from '@/shared/row-actions';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog } from '@angular/material/dialog';
@@ -26,6 +26,7 @@ import type { AuthIdentity, AuthSession, UserProfile } from '@/types/api';
   standalone:true,imports:[DatePipe,ReactiveFormsModule,RouterLink,RouterLinkActive,MatButtonModule,Feedback, Skeleton, WorkspacePills, RowActions, MatMenuModule,Status,WorkspaceIcon,AccountAvatar],changeDetection:ChangeDetectionStrategy.OnPush,templateUrl:'./settings-page.html',styleUrl:'./settings-page.scss'
 })
 export class SettingsPage {
+  private readonly router = inject(Router);
   private readonly route=inject(ActivatedRoute).snapshot;
   private readonly auth=inject(AuthState);
   private readonly fb=inject(NonNullableFormBuilder);
@@ -125,6 +126,7 @@ export class SettingsPage {
       this.password.reset();
       this.resetReady.set(false);
       await this.auth.logout();
+      await this.router.navigateByUrl('/login', { replaceUrl: true });
     });
   }
   revoke(session:AuthSession){

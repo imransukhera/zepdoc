@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './isolated-browser';
 
 const viewports = [
   { width: 320, height: 700 },

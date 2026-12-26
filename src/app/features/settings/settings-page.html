@@ -96,7 +96,8 @@
       </form>
     }
     @case('recover'){
-      <form class="panel stack" [formGroup]="password" (ngSubmit)="reset()">
+      <form class="panel stack" aria-labelledby="password-recovery-heading" [formGroup]="password" (ngSubmit)="reset()">
+        <h2 id="password-recovery-heading">Recover password</h2>
         <p>Recovery email {{ account()?.email }}</p><div><button mat-stroked-button type="button" (click)="requestRecovery()" [disabled]="action.busy()">Send recovery code</button></div>
         @if(resetReady()){
           <label class="field">Recovery code<input formControlName="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required></label>

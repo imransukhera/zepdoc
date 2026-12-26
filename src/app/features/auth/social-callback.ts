@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError, errorMessage } from '@/core/api-error';
 import { AuthState, destination } from '@/core/auth';
@@ -26,10 +26,12 @@ import { socialReturnKey } from './social-auth';
 export class SocialCallback {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthState);
+  private readonly pending = new AbortController();
   protected readonly error = signal('');
   protected readonly back = signal('/login');
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.pending.abort());
     const params = inject(ActivatedRoute).snapshot.queryParamMap;
     history.replaceState(history.state, '', location.pathname);
     let requested: string | null = null;
@@ -42,16 +44,20 @@ export class SocialCallback {
   }
 
   private async complete(state: string | null, code: string | null, requested: string | null) {
+    const signal = this.pending.signal;
     try {
       if (!state || !/^[A-Za-z0-9_-]{43}$/.test(state)) throw new ApiError('Start social sign-in again.');
       const request = async () => (await accountClient.post<AuthPayload & { linked: boolean }>(
-        'api/auth/social/finish', { state, ...(code ? { code } : {}) },
+        'api/auth/social/finish', { state, ...(code ? { code } : {}) }, { signal },
       )).data;
-      const payload = navigator.locks ? await navigator.locks.request('zep-angular-auth-refresh', request) : await request();
+      const payload = navigator.locks
+        ? await navigator.locks.request('zep-angular-auth-refresh', { signal }, request) : await request();
+      if (signal.aborted) return;
       this.auth.accept(payload);
       await this.router.navigateByUrl(destination(payload.user.role, payload.linked ? '/settings/identities' : requested),
         { replaceUrl: true });
     } catch (error) {
+      if (signal.aborted) return;
       this.error.set(!code && state ? 'Sign-in was canceled or the provider could not complete it. Try signing in again.' : errorMessage(error));
     }
   }

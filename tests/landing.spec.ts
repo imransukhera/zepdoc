@@ -1,12 +1,4 @@
-import { expect, test } from '@playwright/test';
-
-test.beforeEach(async ({ context }) => {
-  await context.route('**/graphql', route => route.fulfill({
-    status: 200,
-    headers: { 'access-control-allow-origin': 'http://localhost:4200', 'access-control-allow-credentials': 'true' },
-    json: { errors: [{ message: 'Authentication required', extensions: { code: 'UNAUTHENTICATED', statusCode: 401 } }] },
-  }));
-});
+import { expect, test } from './isolated-browser';
 
 test('landing navigation, demos, pricing, FAQ, theme and code examples work', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

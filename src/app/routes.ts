@@ -28,6 +28,7 @@ export const routes: Routes = [
     { path: 'auth/callback', title: 'Completing sign-in | Zep docx',
       loadComponent: () => import('./features/auth/social-callback').then(module => module.SocialCallback) },
   ] },
+  { path: 'oauth/callback', pathMatch: 'full', redirectTo: '/login' },
   { path: 'admin', loadComponent: workspace, canActivate: [adminGuard], canActivateChild: [adminGuard], data: { admin: true }, children: [
     { path: '', pathMatch: 'full', loadComponent: admin, data: { section: 'overview' } },
     { path: 'users', loadComponent: admin, data: { section: 'users' } },

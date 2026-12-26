@@ -1,15 +1,18 @@
-import { expect, test, type BrowserContext } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test } from './isolated-browser';
 
 const state = 'a'.repeat(43);
 const issuer = 'https://login.example.test';
 const user = { id: 'fixture', email: 'fixture@example.test', firstName: 'Fixture', lastName: null,
   avatarUrl: null, role: 'USER', status: 'ACTIVE' };
 
-async function mock(context: BrowserContext, baseURL: string) {
+async function mock(context: BrowserContext, baseURL: string, initiallySignedIn = false) {
   await context.route('**/assets/runtime-config.js', route => route.fulfill({
     contentType: 'application/javascript', body: 'window.ZEP_CONFIG = { apiOrigin: location.origin };',
   }));
-  let signedIn = false;
+  let signedIn = initiallySignedIn;
+  let linking = false;
+  const identity = { id: 'fixture-google', signInMethod: 'Google', createdAt: '2026-12-01T00:00:00Z' };
   let conflict = false;
   const starts: unknown[] = [];
   const finishes: unknown[] = [];
@@ -21,7 +24,10 @@ async function mock(context: BrowserContext, baseURL: string) {
       case '/api/auth/social/providers':
         return route.fulfill({ json: { providers: ['Google', 'Facebook'] } });
       case '/api/auth/social/start':
-        starts.push(route.request().postDataJSON());
+        const start = route.request().postDataJSON();
+        starts.push(start);
+        linking = start.link === true;
+        expect(await route.request().headerValue('authorization')).toBe(linking ? 'Bearer fixture-access' : null);
         return route.fulfill({
           headers: { 'set-cookie': '__Host-zep-oauth=fixture; Path=/; HttpOnly; Secure; SameSite=None' },
           json: { authorizationUrl: issuer + '/oauth2/authorize' },
@@ -33,9 +39,9 @@ async function mock(context: BrowserContext, baseURL: string) {
           message: 'Sign in with your existing method, then link this provider in Settings.', error: { code: 'CONFLICT' },
         } });
         signedIn = true;
-        return route.fulfill({ json: { accessToken: 'fixture-access', user, linked: false } });
+        return route.fulfill({ json: { accessToken: 'fixture-access', user, linked: linking } });
       case '/api/auth/identities':
-        return route.fulfill({ json: { identities: [] } });
+        return route.fulfill({ json: { identities: linking ? [identity] : [] } });
       default: return route.fulfill({ status: 204 });
     }
   });
@@ -54,6 +60,16 @@ test('starts social login, exchanges the callback once and opens the protected w
   await expect(page).toHaveURL(/\/settings\/identities$/, { timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Link Google' })).toBeEnabled();
   expect(calls.starts).toEqual([{ provider: 'Google', link: false }]);
+  expect(calls.finishes).toEqual([{ state, code: 'fixture-code' }]);
+});
+
+test('links Google from a signed-in account and displays the resulting identity', async ({ page, context, baseURL }) => {
+  const calls = await mock(context, baseURL!, true);
+  await page.goto('/settings/identities');
+  await page.getByRole('button', { name: 'Link Google' }).click();
+  await expect(page.getByRole('cell', { name: 'Google', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/settings\/identities$/);
+  expect(calls.starts).toEqual([{ provider: 'Google', link: true }]);
   expect(calls.finishes).toEqual([{ state, code: 'fixture-code' }]);
 });
 
