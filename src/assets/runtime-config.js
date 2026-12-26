@@ -1,10 +1,14 @@
-// Set public URLs for the deployment. Leave the API origin empty for same-origin hosting.
+// Set public URLs for the deployment. An empty API base uses the frontend origin.
+const localAngular = window.location.hostname === 'localhost' && window.location.port === '4200';
+const apiBaseUrl = localAngular
+  ? '/'
+  : 'https://1fvzusb0vd.execute-api.us-east-1.amazonaws.com/production';
+
 window.ZEP_CONFIG = {
-  apiOrigin: 'https://zep-docx-api.vercel.app',
-  graphqlEndpoint: '/graphql',
-  frontendOrigin: '',
-  oauthOrigin: 'https://zep-docx-api.vercel.app',
+  apiBaseUrl,
+  graphqlEndpoint: 'graphql',
   supportEmail: '',
-  primeUiLicense: ''
-  
+  primeUiLicense: '',
+  ...window.ZEP_CONFIG
+
 };

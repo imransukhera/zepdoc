@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { ApiError } from './api-error';
-import { graphqlRequest, observeSession, refreshAccessToken, setSession, updateSessionProfile } from './graphql-client';
-import { authService } from '@/features/auth/auth-service';
+import { graphqlRequest, logoutAccount, observeSession, refreshAccessToken, setSession, updateSessionProfile } from './graphql-client';
 import type { AuthPayload, AuthUser, UserRole } from '@/types/api';
 
 @Injectable({ providedIn: 'root' })
@@ -9,6 +8,8 @@ export class AuthState {
   readonly user = signal<AuthPayload['user'] | null>(null);
   readonly initializing = signal(true);
   readonly initializationFailed = signal(false);
+  private readonly logoutPending = signal(false);
+  readonly signingOut = this.logoutPending.asReadonly();
   private roleRequest?: Promise<UserRole>;
   private initialized?: Promise<void>;
   private readonly channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('zep-angular-auth') : undefined;
@@ -33,7 +34,12 @@ export class AuthState {
       }
     } finally { this.initializing.set(false); }
   }
-  accept(value: AuthPayload) { setSession(value); }
+  accept(value: AuthPayload) {
+    setSession(value);
+    this.initialized ??= Promise.resolve();
+    this.initializationFailed.set(false);
+    this.initializing.set(false);
+  }
   updateProfile(user: AuthUser) { updateSessionProfile(user); }
   role() {
     if (!this.roleRequest) {
@@ -43,15 +49,23 @@ export class AuthState {
     return this.roleRequest;
   }
   async logout() {
-    await authService.logout();
-    this.clearSession();
+    if (this.signingOut()) return;
+    this.logoutPending.set(true);
+    try {
+      await logoutAccount();
+      this.clearSession();
+    } finally {
+      this.logoutPending.set(false);
+    }
   }
   clearSession() {
     setSession(null);
     this.channel?.postMessage('logout');
   }
 }
-export function home(role: UserRole) { return role === 'USER' ? '/dashboard' : '/admin'; }
+export function home(role: UserRole) {
+  return role === 'USER' ? '/dashboard' : '/admin';
+}
 export function destination(role: UserRole, requested?: string | null) {
   if (!requested || !/^\/(?![\/\\])/.test(requested) || requested.includes('\\')) return home(role);
   const url = new URL(requested, location.origin);

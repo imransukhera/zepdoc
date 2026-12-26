@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthState, destination, home } from './auth';
-import { adminApi } from '@/features/admin/admin-api';
 
 function workspace(admin: boolean): CanActivateFn {
   return async (_route, state) => {
@@ -24,10 +23,12 @@ function workspace(admin: boolean): CanActivateFn {
 
 export const userGuard = workspace(false);
 export const adminGuard = workspace(true);
-
 export const auditGuard: CanActivateFn = async () => {
   const router = inject(Router);
-  try { return (await adminApi.access(new AbortController().signal)).canReadAudit || router.parseUrl('/admin'); }
+  try {
+    const { adminApi } = await import('@/features/admin/admin-api');
+    return (await adminApi.access(new AbortController().signal)).canReadAudit || router.parseUrl('/admin');
+  }
   catch { return router.parseUrl('/admin'); }
 };
 
@@ -38,9 +39,12 @@ export const guestGuard: CanActivateFn = async route => {
     await auth.initialize();
     const user = auth.user();
     if (!user) return true;
-    const next = route.data['mode'] === 'oauth' ? route.queryParamMap.get('next') : null;
+    const next = route.queryParamMap.get('next');
     return router.parseUrl(destination(user.role, next));
   } catch {
+    // Sign-in and recovery must remain available when the initial refresh fails.
+    // Workspace guards still require a verified session and role.
+    if (!auth.user()) return true;
     return router.createUrlTree(['/session-unavailable']);
   }
 };

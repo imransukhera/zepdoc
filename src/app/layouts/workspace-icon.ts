@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type IconName = 'overview'|'document'|'envelope'|'message'|'template'|'people'|'sessions'|'activity'|'settings'|'menu'|'arrow'|'plus'|'close'|'search'|'check'|'arrow-up'|'arrow-down'|'grip'|'more'|'history'|'refresh'|'pen'|'shield'|'person'|'accessibility'|'contrast'|'text'|'link'|'focus'|'sun'|'moon'|'crown';
+export type IconName = 'overview'|'document'|'envelope'|'message'|'template'|'people'|'sessions'|'activity'|'settings'|'menu'|'arrow'|'plus'|'close'|'search'|'check'|'arrow-up'|'arrow-down'|'grip'|'more'|'history'|'refresh'|'pen'|'shield'|'person'|'accessibility'|'contrast'|'text'|'link'|'focus'|'sun'|'moon'|'crown'|'eye'|'eye-off';
 
 @Component({
   selector: 'zep-icon', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +39,8 @@ export type IconName = 'overview'|'document'|'envelope'|'message'|'template'|'pe
       @case('check'){<path d="m5 12 4 4L19 6"/>}
       @case('close'){<path d="m6 6 12 12M6 18 18 6"/>}
       @case('crown'){<path d="m4 8 4 4 4-7 4 7 4-4-2 9H6z"/><path d="M6.5 17h11"/>}
+      @case('eye'){<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/>}
+      @case('eye-off'){<path d="m3 3 18 18M10 5.7c.6-.1 1.3-.2 2-.2 6.4 0 10 6.5 10 6.5a16 16 0 0 1-3.2 3.7M6.4 7.2A16 16 0 0 0 2 12s3.6 6.5 10 6.5c1.6 0 3.1-.4 4.4-1.1M10.2 10.2a2.6 2.6 0 0 0 3.6 3.6"/>}
     }
   </svg>`
 })

@@ -1,0 +1,132 @@
+<section class="auth-card" aria-labelledby="account-heading">
+  <header>
+    <h1 id="account-heading">{{ title() }}</h1>
+    <p class="muted">{{ description() }}</p>
+  </header>
+  @if (alert(); as message) {
+    <div class="auth-error" role="alert">
+      <span class="auth-error-icon" aria-hidden="true"></span>
+      <p>{{ message }}</p>
+    </div>
+  }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+
+  <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy()">
+    @if (mode() === 'signup') {
+      <div class="auth-name-grid">
+        <div class="auth-field">
+          <mat-form-field appearance="outline">
+            <mat-label>First name</mat-label>
+            <input id="auth-first-name" matInput formControlName="firstName" autocomplete="given-name" maxlength="100" required>
+            @if (fieldErrors('firstName').length) { <mat-error>{{ fieldErrors('firstName')[0] }}</mat-error> }
+          </mat-form-field>
+        </div>
+        <div class="auth-field">
+          <mat-form-field appearance="outline">
+            <mat-label>Last name</mat-label>
+            <input id="auth-last-name" matInput formControlName="lastName" autocomplete="family-name" maxlength="100">
+            @if (fieldErrors('lastName').length) { <mat-error>{{ fieldErrors('lastName')[0] }}</mat-error> }
+          </mat-form-field>
+        </div>
+      </div>
+    }
+    @if (mode() !== 'mfa') {
+      <div class="auth-field">
+        <mat-form-field appearance="outline">
+          <mat-label>Email</mat-label>
+          <input id="auth-email" matInput formControlName="email" type="email" [attr.autocomplete]="mode() === 'login' ? 'username' : 'email'" maxlength="254" required>
+          @if (fieldErrors('email').length) { <mat-error>{{ fieldErrors('email')[0] }}</mat-error> }
+        </mat-form-field>
+      </div>
+    }
+    @if (hasCode()) {
+      <div class="auth-field">
+        <mat-form-field appearance="outline">
+          <mat-label>Verification code</mat-label>
+          <input id="auth-code" class="auth-code-input" matInput formControlName="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" required>
+          @if (fieldErrors('code').length) { <mat-error>{{ fieldErrors('code')[0] }}</mat-error> }
+        </mat-form-field>
+      </div>
+    }
+    @if (mode() === 'login' || createsPassword()) {
+      <div class="auth-field">
+        @if (mode() === 'login') {
+          <div class="auth-field-label-row">
+            <a class="auth-recovery" routerLink="/forgot-password">Forgot password?</a>
+          </div>
+        }
+        <mat-form-field appearance="outline">
+          <mat-label>{{ mode() === 'reset' ? 'New password' : 'Password' }}</mat-label>
+          <input id="auth-password" matInput formControlName="password" [type]="showPassword() ? 'text' : 'password'"
+            [attr.autocomplete]="createsPassword() ? 'new-password' : 'current-password'"
+            [aria-describedby]="createsPassword() ? 'password-requirements' : ''"
+            required>
+          <button mat-icon-button matIconSuffix type="button" class="password-toggle" (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"><zep-icon [name]="showPassword() ? 'eye-off' : 'eye'"/></button>
+          @if (fieldErrors('password').length) { <mat-error>{{ fieldErrors('password')[0] }}</mat-error> }
+        </mat-form-field>
+      </div>
+    }
+    @if (createsPassword()) {
+      <ul class="password-requirements" id="password-requirements" aria-label="Password requirements">
+        @for (requirement of checks(); track requirement.label) {
+          <li [class.satisfied]="requirement.met" [class.invalid]="form.controls.password.touched && !requirement.met" [attr.data-met]="requirement.met">
+            <span class="requirement-indicator" aria-hidden="true">{{ requirement.met ? '✓' : '○' }}</span>
+            {{ requirement.label }}<span class="auth-sr-only">{{ requirement.met ? ', met' : ', required' }}</span>
+          </li>
+        }
+      </ul>
+      <div class="auth-field">
+        <mat-form-field appearance="outline">
+          <mat-label>Confirm password</mat-label>
+          <input id="auth-confirm" matInput formControlName="confirm" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" required>
+          @if (fieldErrors('confirm').length) { <mat-error>{{ fieldErrors('confirm')[0] }}</mat-error> }
+        </mat-form-field>
+      </div>
+    }
+
+    <button mat-flat-button type="submit" class="auth-submit" [disabled]="busy()" [attr.aria-busy]="busy()">
+      @if (busy() && !socialPending()) { <span class="auth-button-spinner" aria-hidden="true"></span><span>{{ submitLabel() }}</span> }
+      @else { {{ submitLabel() }} }
+    </button>
+  </form>
+  @if (mode() === 'login' || mode() === 'signup') {
+    <div class="social-auth">
+      <p id="social-auth-label" class="social-auth-divider">Or continue with</p>
+      <div class="social-auth-options" role="group" aria-labelledby="social-auth-label"
+        [attr.aria-describedby]="!checkingProviders() && unavailableProviders().length ? 'social-auth-status' : null"
+        [attr.aria-busy]="checkingProviders() || !!socialPending()">
+        @for (provider of socialOptions; track provider) {
+          <button mat-stroked-button type="button" class="social-auth-button"
+            [disabled]="busy() || !providers().includes(provider)" (click)="continueWith(provider)">
+            <span class="social-auth-button-content">
+              <span class="social-auth-mark" [class.facebook]="provider === 'Facebook'" aria-hidden="true">
+                {{ provider === 'Google' ? 'G' : 'f' }}
+              </span>
+              {{ socialPending() === provider ? 'Connecting to ' + provider : 'Continue with ' + provider }}
+            </span>
+          </button>
+        }
+      </div>
+      @if (!checkingProviders() && unavailableProviders().length) {
+        <p id="social-auth-status" class="social-auth-status" role="status">
+          {{ providers().length ? unavailableProviders()[0] + ' sign-in is currently unavailable.' : 'Social sign-in is currently unavailable.' }}
+        </p>
+      }
+    </div>
+  }
+  @if (mode() === 'verify' || mode() === 'reset') {
+    <button mat-button type="button" class="auth-resend-button" (click)="resend()" [disabled]="busy() || countdown() > 0">
+      {{ countdown() ? 'Resend in ' + countdown() + 's' : 'Resend code' }}
+    </button>
+  }
+  <nav class="auth-links" aria-label="Account links">
+    @switch (mode()) {
+      @case ('login') {
+        <p>Don't have an account? <a routerLink="/signup">Create account</a></p>
+      }
+      @default { <a class="auth-back-link" routerLink="/login"><span aria-hidden="true">←</span> Back to log in</a> }
+    }
+    @if (mode() === 'forgot') { <a class="auth-secondary-link" routerLink="/reset-password">I already have a code</a> }
+  </nav>
+</section>

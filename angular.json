@@ -82,6 +82,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.cognito.json"
+          },
           "configurations": {
             "development": {
               "buildTarget": "zep-docx:build:development"

@@ -1,0 +1,11 @@
+{
+  "^/(api|graphql|health)(?:/|$)": {
+    "target": "http://localhost:7000",
+    "changeOrigin": false
+  },
+  "^/production(?:/|$)": {
+    "target": "https://1fvzusb0vd.execute-api.us-east-1.amazonaws.com",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

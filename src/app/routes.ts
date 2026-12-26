@@ -4,7 +4,7 @@ import { editorGuard } from './features/fields/editor-guard';
 import { signingGuard } from './features/signing/signing-guard';
 
 const publicPage = () => import('./features/landing/public-page').then(module => module.PublicPage);
-const authPage = () => import('./features/auth/auth-page').then(module => module.AuthPage);
+const authPage = () => import('./features/auth/cognito-auth-page').then(module => module.CognitoAuthPage);
 const list = () => import('./features/envelopes/envelope-list').then(module => module.EnvelopeList);
 const editor = () => import('./features/fields/editor').then(module => module.Editor);
 const settings = () => import('./features/settings/settings-page').then(module => module.SettingsPage);
@@ -23,7 +23,10 @@ export const routes: Routes = [
     { path: 'forgot-password', loadComponent: authPage, data: { mode: 'forgot' } },
     { path: 'reset-password', loadComponent: authPage, data: { mode: 'reset' } },
     { path: 'verify-email', loadComponent: authPage, data: { mode: 'verify' } },
-    { path: 'oauth/callback', loadComponent: authPage, data: { mode: 'oauth' } },
+  ] },
+  { path: '', loadComponent: () => import('./layouts/layouts').then(module => module.AuthLayout), children: [
+    { path: 'auth/callback', title: 'Completing sign-in | Zep docx',
+      loadComponent: () => import('./features/auth/social-callback').then(module => module.SocialCallback) },
   ] },
   { path: 'admin', loadComponent: workspace, canActivate: [adminGuard], canActivateChild: [adminGuard], data: { admin: true }, children: [
     { path: '', pathMatch: 'full', loadComponent: admin, data: { section: 'overview' } },

@@ -36,7 +36,14 @@ test('normalizes Retry-After and identifies authentication and conflicts', () =>
   assert.equal(retrySeconds(undefined),undefined);
   assert.equal(new ApiError('Expired',200,'UNAUTHENTICATED').authenticationFailure,true);
   assert.equal(new ApiError('Changed',409).conflict,true);
-  assert.match(errorMessage(new ApiError('Rate limited',429,undefined,'req-1',3)), /3 seconds.*req-1/);
+  const rateLimited = new ApiError('Rate limited',429,undefined,'req-1',3);
+  assert.equal(rateLimited.requestId,'req-1');
+  assert.equal(errorMessage(rateLimited),'Rate limited. Try again in 3 seconds.');
+  assert.equal(errorMessage(new ApiError('Rate limited.',429,undefined,undefined,1)),'Rate limited. Try again in 1 second.');
+  assert.equal(errorMessage(new ApiError('Rate limited.',429,undefined,undefined,60)),'Rate limited. Try again in 1 minute.');
+  assert.equal(errorMessage(new ApiError('Rate limited.',429,undefined,undefined,784)),'Rate limited. Try again in 14 minutes.');
+  assert.equal(errorMessage(new ApiError('Rate limited.',429,undefined,undefined,3600)),'Rate limited. Try again in 1 hour.');
+  assert.equal(errorMessage(new ApiError('Rate limited.',429,undefined,undefined,7325)),'Rate limited. Try again in 2 hours 3 minutes.');
 });
 const signer={ fieldId:'email', assignedToViewer:true, readOnly:false, valueSource:'MANUAL', status:'DRAFT',type:'EMAIL',required:true,value:null };
 test('only fields explicitly assigned to the signing viewer are editable', () => {

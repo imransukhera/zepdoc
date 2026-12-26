@@ -22,19 +22,6 @@ export interface UserProfile extends AuthUser {
 export interface AuthPayload {
   accessToken: string;
   user: AuthUser;
-  emailDeliveryStatus: EmailDeliveryStatus;
-}
-
-export interface AuthChallengePayload {
-  challengeId: string;
-  emailDeliveryStatus: EmailDeliveryStatus;
-}
-
-export interface AuthRegistrationResult {
-  challengeId: string | null;
-  emailDeliveryStatus: EmailDeliveryStatus;
-  emailVerified: boolean;
-  session: AuthPayload | null;
 }
 
 export interface AuthSession {
@@ -46,6 +33,7 @@ export interface AuthSession {
 }
 
 export interface AuthIdentity {
+  signInMethod?: 'Password' | 'Google' | 'Facebook';
   id: string;
   provider: string;
   createdAt: string;
