@@ -135,6 +135,9 @@ export class CognitoAuthPage {
       if (invalidEmail) errors.email = invalidEmail;
     }
     if (mode === 'signup' && !firstName.trim()) errors.firstName = ['Enter your first name.'];
+    if (mode === 'signup' && !lastName.trim()) errors.lastName = ['Enter your last name.'];
+    if (mode === 'signup' && firstName.trim().length > 100) errors.firstName = ['Use no more than 100 characters.'];
+    if (mode === 'signup' && lastName.trim().length > 100) errors.lastName = ['Use no more than 100 characters.'];
     if (this.hasCode() && !/^\d{6}$/.test(code)) errors.code = ['Enter the six-digit code.'];
     if (this.createsPassword()) {
       const invalid = passwordErrors(password);
@@ -236,6 +239,7 @@ export class CognitoAuthPage {
     }
     if (Object.keys(fields).length) {
       this.showFieldErrors(fields);
+      this.alert.set('Check the highlighted fields and try again.');
       return true;
     }
     if (mode === 'login' && error.authenticationFailure) this.form.controls.password.reset();
