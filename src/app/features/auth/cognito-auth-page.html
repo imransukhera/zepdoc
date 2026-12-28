@@ -24,7 +24,7 @@
         <div class="auth-field">
           <mat-form-field appearance="outline">
             <mat-label>Last name</mat-label>
-            <input id="auth-last-name" matInput formControlName="lastName" autocomplete="family-name" maxlength="100" required>
+            <input id="auth-last-name" matInput formControlName="lastName" autocomplete="family-name" maxlength="100">
             @if (fieldErrors('lastName').length) { <mat-error>{{ fieldErrors('lastName')[0] }}</mat-error> }
           </mat-form-field>
         </div>
